@@ -16,6 +16,8 @@ set "PYTHONUNBUFFERED=1"
 set "PYTHONHOME="
 set "PYTHONPATH="
 set "VIRTUAL_ENV="
+rem Let built-in Windows PowerShell discover its own modules even when called from pwsh.
+set "PSModulePath="
 set "MAGI_ROOT=%CD%\.magi-win"
 if not defined MAGI_DATA set "MAGI_DATA=%CD%\magi-data"
 set "UV_PYTHON_INSTALL_DIR=%MAGI_ROOT%\python"
@@ -37,16 +39,20 @@ echo [MAGI-2] Checking the private Python runtime...
 rem Verify both the PyPI wheel and its executable. No system installation or policy change.
 powershell.exe -NoLogo -NoProfile -NonInteractive -Command ^
  "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
+ "function Assert-MagiDigest($file, $expected) {" ^
+ " $hash=[System.Security.Cryptography.SHA256]::Create(); $stream=[IO.File]::OpenRead($file);" ^
+ " try { $actual=[BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-','') } finally { $stream.Dispose(); $hash.Dispose() };" ^
+ " if ($actual -ne $expected) {throw ('SHA256 mismatch: '+$file)} };" ^
  "$out=$env:TOOL; $wheel=Join-Path $env:MAGI_ROOT 'uv.whl.part'; $tmp=$out+'.part';" ^
  "if (!(Test-Path -LiteralPath $out)) {" ^
  " [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;" ^
  " Invoke-WebRequest -UseBasicParsing -Uri $env:UV_WHEEL_URL -OutFile $wheel -TimeoutSec 240;" ^
- " if ((Get-FileHash -LiteralPath $wheel -Algorithm SHA256).Hash -ne $env:UV_WHEEL_HASH) {throw 'uv wheel checksum mismatch'};" ^
+ " Assert-MagiDigest $wheel $env:UV_WHEEL_HASH;" ^
  " Add-Type -AssemblyName System.IO.Compression.FileSystem; $zip=[IO.Compression.ZipFile]::OpenRead($wheel);" ^
  " try { [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('uv-0.14.0.data/scripts/uv.exe'),$tmp,$true) } finally { $zip.Dispose() };" ^
- " if ((Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $env:UV_BINARY_HASH) {throw 'uv executable checksum mismatch'};" ^
+ " Assert-MagiDigest $tmp $env:UV_BINARY_HASH;" ^
  " [IO.File]::Move($tmp,$out); Remove-Item -LiteralPath $wheel };" ^
- "if ((Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash -ne $env:UV_BINARY_HASH) {throw 'Unexpected uv.exe. Use a fresh folder.'}"
+ "Assert-MagiDigest $out $env:UV_BINARY_HASH"
 if errorlevel 1 goto failed
 if exist "%PY%" goto launch
 "%TOOL%" venv --no-project --managed-python --python 3.12.16 "%MAGI_ROOT%\venv"
