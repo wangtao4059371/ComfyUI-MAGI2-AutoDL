@@ -1,0 +1,89 @@
+{
+  "ours": {
+    "name": "magi2_1-2-4bit.safetensors",
+    "folder": "diffusion_models",
+    "size": 318010491136,
+    "sha256": "34721ce44ca49d72913468f2d4937c2d460accc0526b309e2730c57ba3067916",
+    "repo": "Mamad8/MAGI-2-experts-1-2-4-bit",
+    "revision": "0a5f83eb31ea4a8ac06aff92d7aec9d7d384ea66",
+    "file": "magi2_1-2-4bit.safetensors"
+  },
+  "1bit": {
+    "name": "magi2_experts_1bit.safetensors",
+    "folder": "diffusion_models",
+    "size": 60699994880,
+    "sha256": "43effaf01db1f0aef2eb77f43f028c6c3aa84372e520532205eabb4e97728437",
+    "repo": "Mamad8/MAGI-2-experts-1-2-4-bit",
+    "revision": "0a5f83eb31ea4a8ac06aff92d7aec9d7d384ea66",
+    "file": "magi2_experts_1bit.safetensors",
+    "public": "/.autodl/fe/6a/72/fe6a7292fae479e35887076c2a59ea2f"
+  },
+  "2bit": {
+    "name": "magi2_experts_2bit.safetensors",
+    "folder": "diffusion_models",
+    "size": 118682053376,
+    "sha256": "9f1249946309084a10b44cf0f0645dfcf9eab8d02cc53aa6d00cdbdc045133ac",
+    "repo": "Mamad8/MAGI-2-experts-1-2-4-bit",
+    "revision": "0a5f83eb31ea4a8ac06aff92d7aec9d7d384ea66",
+    "file": "magi2_experts_2bit.safetensors",
+    "public": "/.autodl/82/df/6e/82df6ec9f01cc393a00b017b9e1462f3"
+  },
+  "trunk": {
+    "name": "magi2_trunk_int8.safetensors",
+    "folder": "diffusion_models",
+    "size": 19266903136,
+    "sha256": "ea7dc0529732dbb270288d9761e9e0ea61b04ed12571df57897cc7dd13bbd663",
+    "repo": "Mamad8/MAGI-2-experts-1-2-4-bit",
+    "revision": "0a5f83eb31ea4a8ac06aff92d7aec9d7d384ea66",
+    "file": "magi2_trunk_int8.safetensors",
+    "public": "/.autodl/52/d3/7e/52d37ec41f5e1d0fdc03548255e8565b"
+  },
+  "qtip": {
+    "name": "magi2_qtip_2bit.safetensors",
+    "folder": "diffusion_models",
+    "size": 137270249600,
+    "sha256": "b04a9b47def13389c554f50eee032012e999ada9c9e2eada3140543764373eb2",
+    "repo": "Alissonerdx/MAGI-2-ComfyUI",
+    "revision": "56b78a60c4d55a9777d7a5eaa51a47ff7e3136d6",
+    "file": "magi2_qtip_2bit.safetensors"
+  },
+  "mix": {
+    "name": "magi2_qtip_15_mix.safetensors",
+    "folder": "diffusion_models",
+    "size": 113111058024,
+    "sha256": "fbfdf9f0b21447e9c88a08aa9744eb0f328697b619ae06d1ca29df98b67e9e74",
+    "repo": "Alissonerdx/MAGI-2-ComfyUI",
+    "revision": "56b78a60c4d55a9777d7a5eaa51a47ff7e3136d6",
+    "file": "magi2_qtip_15_mix.safetensors"
+  },
+  "text": {
+    "name": "qwen3.5_27b_w4a8_int.safetensors",
+    "folder": "text_encoders",
+    "size": 18253926187,
+    "sha256": "418b9f9d3cf36605cb4c2b25449d2e8dc68c3f8ea404d7acbf0622a75dd9c9cb",
+    "repo": "Alissonerdx/MAGI-2-ComfyUI",
+    "revision": "56b78a60c4d55a9777d7a5eaa51a47ff7e3136d6",
+    "file": "qwen3.5_27b_w4a8_int.safetensors",
+    "public": "/.autodl/30/78/97/307897c3e3b06a40009e23a91a28de73"
+  },
+  "vae": {
+    "name": "wan2.2_vae.safetensors",
+    "folder": "vae",
+    "size": 1409400960,
+    "sha256": "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156",
+    "repo": "Comfy-Org/Wan-2.2",
+    "revision": "5df3a4a3ed0628002308022198249dbbbd045d09",
+    "file": "split_files/vae/wan2.2_vae.safetensors",
+    "public": "/.autodl/75/88/af/7588af672f36ce3afc964eeda46cc005"
+  },
+  "sound": {
+    "name": "ear_vae.pyt",
+    "folder": "magi2",
+    "size": 591453838,
+    "sha256": "0362dc7e96566869747dbe079b0a6d71c090b0a3a5d5077779e7be17c096d9d5",
+    "repo": "earlab/EAR_VAE",
+    "revision": "5950873f1bca6d105fb873af8b68f43b05380093",
+    "file": "pretrained_weight/ear_vae_44k.pyt",
+    "public": "/.autodl/33/1e/54/331e546feb2a1d322f87df37e1a80f6e"
+  }
+}
