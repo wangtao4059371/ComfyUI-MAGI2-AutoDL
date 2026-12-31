@@ -1,10 +1,10 @@
 <div align="center">
 
-# ComfyUI + MAGI-2 for AutoDL
+# ComfyUI + MAGI-2 for local PCs and AutoDL
 
-**Single-GPU video generation with synchronized sound**
+**Generate video with sound on your own Linux PC or an AutoDL instance**
 
-中文和英文双语视频工作台 · 文生视频 · 首帧视频 · 动作参考
+个人电脑和 AutoDL 均可部署 · 文生视频 · 首帧视频 · 动作参考
 
 **English** · [简体中文](README.zh-CN.md) · [Download ZIP](https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL/archive/refs/heads/main.zip) · [Report an issue](https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL/issues)
 
@@ -12,11 +12,30 @@
 
 Start with a prompt, an existing first frame or a motion reference. Export an MP4 with sound from a browser panel, or edit the workflow in the original ComfyUI canvas. The panel runs on the same machine as ComfyUI.
 
+**No AutoDL account is required for local rendering.** [Check your GPU](#local-pc-and-gpu-guide) and [set local paths](#local-pc-setup) before downloading model files.
+
 [![English video studio in preview mode, showing the prompt, video controls and an empty player](preview-en.png)](preview-en.png)
 
-> **Validation status** · The local test suite covers all three pinned workflow graphs and the panel’s interaction with a simulated ComfyUI server. A full render on an AutoDL GPU and the performance of public storage mounts are still unverified.
+> **Validation status** · The local test suite covers all three pinned workflow graphs and the panel’s interaction with a simulated ComfyUI server. This project has not yet verified a full GPU render on a local PC or AutoDL.
 
 [Preview without a GPU](#preview-without-a-gpu) · [GPU setup](#gpu-setup) · [Model packs](#model-packs) · [First clip](#first-clip) · [Troubleshooting](#troubleshooting)
+
+## Local PC and GPU guide
+
+For **local video generation**, use x86_64 Linux and one CUDA-capable NVIDIA card from the supported families below. The included installer does not run natively on Windows or macOS. WSL2 is unverified. You can [preview the interface](#preview-without-a-gpu) without a GPU or use a browser on another computer to control a Linux instance.
+
+| Desktop GPU examples | VRAM | Suggested system RAM | First text or first-frame test |
+| --- | ---: | ---: | --- |
+| RTX 3060 **12 GB**, 3080 Ti, 4070, 5070 | 12 GB | 32 GB+ | 640 × 368, 3 s |
+| RTX 4060 Ti **16 GB**, 4080, 5060 Ti **16 GB**, 5070 Ti, 5080 | 16 GB | 32–64 GB | 640 × 368, 3–5 s |
+| RTX 3090, 4090 | 24 GB | 64 GB+ | 848 × 480, 5 s |
+| RTX 5090 | 32 GB | 64–128 GB | 896 × 512, 5 s |
+| NVIDIA A40, RTX PRO 6000 Blackwell | 48–96 GB | 64–128 GB | Try 896 × 512 before 1280 × 720 |
+
+These are **candidate configurations** for 12.5 fps and 16 steps. [Mamad’s published tests](https://github.com/mamad8c/ComfyUI-MAGI2-Mamad/blob/033c5b4d2a3d5825029f5384ae1b9203c663b3fe/docs/results.md) include completed clips on the RTX 4090 and 5090. Other entries are starting suggestions based on [NVIDIA specifications](https://www.nvidia.com/en-us/geforce/graphics-cards/compare/) and the [launcher checks](deploy.py). Motion guide defaults to 640 × 368 on every card.
+
+- Check the **actual VRAM** and [CUDA compute capability](https://developer.nvidia.com/cuda/gpus), especially for laptops and cards with several variants. The launcher accepts SM 8.6, 8.9 or 12.0 and checks for at least 11 GiB total VRAM and 14 GiB available system RAM. These are startup checks only. Cards with 8 or 10 GB, A100 (SM 8.0) and H100 (SM 9.0) fail those checks. AMD, Apple Silicon and CPU-only inference are unsupported by this build.
+- **Storage matters.** For the smallest pack, reserve about **160 GB free** for model data on fast local NVMe, plus space for the runtime. Larger packs need more. Weights stream repeatedly from storage when they exceed combined RAM and VRAM. See [pack sizes](#model-packs).
 
 ## Three video workflows
 
@@ -30,7 +49,7 @@ Switch between **中文** and **EN** in the header. Changing language keeps the 
 
 ## Preview without a GPU
 
-Try the interface on a local machine with Python 3.11–3.13. Preview mode needs only `aiohttp`. It never starts inference or downloads weights.
+Try the interface on a local machine with Python 3.11–3.13. The following commands use Bash on Linux or macOS. Preview mode needs only `aiohttp`. It never starts inference or downloads weights.
 
 ~~~bash
 git clone https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL.git
@@ -39,6 +58,19 @@ python3 -m venv .venv
 .venv/bin/python -m pip install 'aiohttp>=3.11.8,<4'
 .venv/bin/python studio.py --preview
 ~~~
+
+<details>
+<summary>Windows PowerShell · interface preview only (untested)</summary>
+
+After cloning the repository and entering the project folder, use these commands with Python 3.12 and the Windows Python launcher.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install "aiohttp>=3.11.8,<4"
+.\.venv\Scripts\python.exe studio.py --preview
+~~~
+
+</details>
 
 Open [localhost on port 6006](http://127.0.0.1:6006/). Select a mode and click **Use example**. Generation stays disabled until you start the GPU service. Stop the preview with Ctrl+C before continuing.
 
@@ -53,7 +85,25 @@ This unofficial project uses [ComfyUI v0.50.0](https://github.com/Comfy-Org/Comf
 | System | 64 GB RAM or more, fast local NVMe, NVIDIA driver 580 or newer |
 | Framework | PyTorch 2.8 or newer built for CUDA 12.8 or newer, with matching torchvision |
 
-Run these commands **on your GPU instance** from the repository root. Clone the repository there first if you tried the preview on a separate computer.
+### Local PC setup
+
+From the project folder on the Linux computer with your GPU, use a Python environment with [CUDA-enabled PyTorch](https://pytorch.org/get-started/locally/), matching torchvision and psutil. Clone the repository as shown above if needed. Skip the preview commands. Set these variables in each new terminal so the launcher uses your own writable directories.
+
+~~~bash
+export MAGI_LANG=en
+export MAGI_ROOT="$HOME/magi-video-runtime"
+export MAGI_DATA="$HOME/magi-video-data"
+python3 -c 'from deploy import device; print(device())'
+bash check_env.sh --offline
+python3 deploy.py plan --pack mix
+bash install.sh
+~~~
+
+The device check runs before any model download. If it reports a missing package, install it into the same Python environment. Then follow [the model download instructions](#model-packs) for `mix`, or map existing files. With the service running locally, open [the video panel](http://127.0.0.1:6006/) directly. No SSH tunnel or `--web` flag is required.
+
+### AutoDL setup
+
+Run these commands on the GPU instance from the repository root. Clone the repository there first if you tried the preview on a separate computer.
 
 ~~~bash
 export MAGI_LANG=en
@@ -61,6 +111,8 @@ bash check_env.sh --offline
 python3 deploy.py plan --pack split
 bash install.sh
 ~~~
+
+### Runtime directories
 
 The installer checks out pinned revisions and builds a dedicated virtual environment using the host’s PyTorch. It leaves model downloads to a separate step. The upstream node package contains compiled CUDA kernels. The installer records installed Python versions in `$MAGI_ROOT/environment.txt`.
 
@@ -113,11 +165,11 @@ Starting without `--pack` selects a complete pack in the order `split`, `mix`, `
 
 ## First clip
 
-1. Forward port **6006** using an [SSH tunnel](https://www.autodl.com/docs/ssh_proxy/) and open [the panel](http://127.0.0.1:6006/). The default listener is local.
+1. On a remote instance, forward port **6006** using an [SSH tunnel](https://www.autodl.com/docs/ssh_proxy/) and open [the panel](http://127.0.0.1:6006/). On your own PC, open the same URL directly.
 2. Choose **Text to video → Use example**. Start with the suggested resolution, 5 seconds and 12.5 fps. The sampler uses 16 steps. Duration rounds to the available frame count.
 3. Click **Generate video with sound**. Play the result or download the MP4. The panel lists the 20 most recent clips in `$MAGI_DATA/output/video/`.
 
-**Original ComfyUI canvas** · Forward port **8188** separately. Open the workflow browser and choose `MAGI-2/English` or the Chinese templates in `MAGI-2`. The installer preserves edited copies on subsequent launches. The panel uses the pinned API templates independently.
+**Original ComfyUI canvas** · Open [port 8188](http://127.0.0.1:8188/) locally. On a remote instance, forward it separately. Open the workflow browser and choose `MAGI-2/English` or the Chinese templates in `MAGI-2`. The installer preserves edited copies on subsequent launches. The panel uses the pinned API templates independently.
 
 **AutoDL.Art WebUI** · Only use `bash start.sh --pack split --web` behind HTTPS with access restricted to trusted IPs. This single-user mode exposes port 6006 on all interfaces with HTTP Basic authentication. Username `magi`, generated password in `$MAGI_DATA/panel.password` with mode 600. Keep port 8188 private. Stop the service with Ctrl+C, then shut down the rented instance separately.
 

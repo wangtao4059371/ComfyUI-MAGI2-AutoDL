@@ -2,7 +2,7 @@
 
 # ComfyUI + MAGI-2 有声视频工作台
 
-**在 AutoDL 单张 NVIDIA 显卡上生成带声音的 MP4**
+**在自己的 Linux 电脑或 AutoDL 实例上，用单张 NVIDIA 显卡生成有声 MP4**
 
 文生视频 · 首帧视频 · 动作参考 · 原版 ComfyUI 画布
 
@@ -12,11 +12,30 @@
 
 写一段提示词，或上传已有首帧、参考视频，直接在浏览器里生成有声视频。想调整节点时，可以打开同一台机器上的原版 ComfyUI。项目只提供视频生成流程。
 
+**用自己的电脑出片无需注册或租用 AutoDL。** 下载模型前，先看[本地电脑与显卡选型](#本地电脑与显卡选型)，再按[个人电脑安装步骤](#个人电脑安装步骤)设置本地路径。
+
 [![中文版视频工作台的本地预览，包含提示词、参数、空白播放器和最近生成列表](preview.png)](preview.png)
 
-> **验证进度**　已检查三种上游工作流的真实 JSON 结构，并用模拟 ComfyUI 服务验证提交、上传、取消和下载。尚未在 AutoDL 上验证 GPU 实际出片、画质或公共挂载速度。
+> **验证进度**　已检查三种上游工作流的真实 JSON 结构，并用模拟 ComfyUI 服务验证提交、上传、取消和下载。本项目尚未在个人电脑或 AutoDL 上完成真实 GPU 出片验证。
 
 [本地预览](#本地预览) · [GPU 部署](#gpu-部署) · [选择权重](#选择权重) · [生成第一条视频](#生成第一条视频) · [故障排查](#故障排查)
+
+## 本地电脑与显卡选型
+
+**本机生成视频**需要 x86_64 Linux 和一张符合条件的 NVIDIA 显卡。当前安装脚本不支持 Windows 原生环境或 macOS，WSL2 尚未实测。没有合适显卡时，可先[预览操作界面](#本地预览)，也可以用浏览器操作远程 Linux 实例。
+
+| 桌面显卡示例 | 显存 | 建议系统内存 | 文生视频或首帧视频首次试跑 |
+| --- | ---: | ---: | --- |
+| RTX 3060 **12GB 版**、3080 Ti、4070、5070 | 12GB | 32GB 以上 | 640 × 368，3 秒 |
+| RTX 4060 Ti **16GB 版**、4080、5060 Ti **16GB 版**、5070 Ti、5080 | 16GB | 32–64GB | 640 × 368，3–5 秒 |
+| RTX 3090、4090 | 24GB | 64GB 以上 | 848 × 480，5 秒 |
+| RTX 5090 | 32GB | 64–128GB | 896 × 512，5 秒 |
+| NVIDIA A40、RTX PRO 6000 Blackwell | 48–96GB | 64–128GB | 先试 896 × 512，再升至 1280 × 720 |
+
+表中为 **12.5 fps、16 步的试跑建议**。[上游 Mamad 测试记录](https://github.com/mamad8c/ComfyUI-MAGI2-Mamad/blob/033c5b4d2a3d5825029f5384ae1b9203c663b3fe/docs/results.md)包含 RTX 4090 和 5090 完整出片案例。其余机型按 [NVIDIA 规格](https://www.nvidia.com/en-us/geforce/graphics-cards/compare/)和[本项目启动检查](deploy.py)列为候选，未逐卡验证。动作参考在所有显卡上默认从 640 × 368 起步。
+
+- **看实际显存和[计算能力](https://developer.nvidia.com/cuda/gpus)**，尤其要区分笔记本和不同显存版本。启动程序只放行 SM 8.6、8.9、12.0，要求总显存至少 11 GiB、可用系统内存至少 14 GiB。通过检查不保证能出片。8GB、10GB 显卡以及 A100（SM 8.0）、H100（SM 9.0）无法通过。此版不支持 AMD、苹果芯片或纯 CPU 推理。
+- **硬盘也会影响速度。** 即使选择最小的权重组合，也建议在高速本地 NVMe 上预留约 **160GB 可用空间**，另留运行环境空间。显存和内存装不下的权重会反复从硬盘读取。完整大小见[选择权重](#选择权重)。
 
 ## 三种视频模式
 
@@ -30,7 +49,7 @@
 
 ## 本地预览
 
-没有显卡也能试用操作界面。建议使用 Python 3.11–3.13。预览只依赖 `aiohttp`，不启动推理，也不会下载权重。
+没有显卡也能试用操作界面。建议使用 Python 3.11–3.13。下方命令适用于 Linux 或 macOS 的 Bash 终端。预览只依赖 `aiohttp`，不启动推理，也不会下载权重。
 
 ~~~bash
 git clone https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL.git
@@ -39,6 +58,19 @@ python3 -m venv .venv
 .venv/bin/python -m pip install 'aiohttp>=3.11.8,<4'
 .venv/bin/python studio.py --preview
 ~~~
+
+<details>
+<summary>Windows PowerShell · 仅预览界面，尚未在 Windows 实测</summary>
+
+先克隆仓库并进入项目目录。已安装 Python 3.12 和 Windows Python 启动器时，可用下面的命令预览。
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install "aiohttp>=3.11.8,<4"
+.\.venv\Scripts\python.exe studio.py --preview
+~~~
+
+</details>
 
 打开 [本地面板](http://127.0.0.1:6006/)，选一个模式并点击「填入示例」。预览时生成按钮不可用。正式启动服务前先按 Ctrl+C 结束预览。
 
@@ -53,7 +85,25 @@ python3 -m venv .venv
 | 系统 | 内存 64GB 以上、高速本地 NVMe、NVIDIA 580 或更新驱动 |
 | 框架 | PyTorch 2.8 以上，CUDA 构建版本至少 12.8，配套 torchvision |
 
-在 **GPU 实例**上进入项目根目录。若在另一台电脑预览过，请先在实例上执行上面的 `git clone` 和 `cd` 两条命令。
+### 个人电脑安装步骤
+
+在装有显卡的 Linux 电脑上，准备带 [CUDA 版 PyTorch](https://pytorch.org/get-started/locally/)、匹配的 torchvision 和 psutil 的 Python 环境。首次使用请先执行上方克隆仓库和进入项目目录的两条命令，可跳过界面预览。每次打开新终端都要重新设置下面的路径，让程序使用个人目录。
+
+~~~bash
+export MAGI_LANG=zh
+export MAGI_ROOT="$HOME/magi-video-runtime"
+export MAGI_DATA="$HOME/magi-video-data"
+python3 -c 'from deploy import device; print(device())'
+bash check_env.sh --offline
+python3 deploy.py plan --pack mix
+bash install.sh
+~~~
+
+设备检查会在下载权重前执行。如提示缺少依赖，请将其安装在同一 Python 环境。接着按[选择权重](#选择权重)中的手动下载步骤准备 `mix`，或映射已有模型。启动后本机可直接打开[视频面板](http://127.0.0.1:6006/)，无需 SSH 隧道或 `--web`。
+
+### AutoDL 安装步骤
+
+在 GPU 实例上进入项目根目录。若在另一台电脑预览过，请先在实例上执行上面的 `git clone` 和 `cd` 两条命令。
 
 ~~~bash
 export MAGI_LANG=zh
@@ -61,6 +111,8 @@ bash check_env.sh --offline
 python3 deploy.py plan --pack split
 bash install.sh
 ~~~
+
+### 运行目录
 
 安装脚本会获取指定版本的 ComfyUI 和节点，另建虚拟环境并复用基础镜像里的 PyTorch。模型权重需另行准备。上游节点包含预编译 CUDA 内核。实际安装版本记录在 `$MAGI_ROOT/environment.txt`。
 
@@ -113,11 +165,11 @@ bash start.sh --pack mix
 
 ## 生成第一条视频
 
-1. 默认仅监听本机。通过 [AutoDL SSH 隧道](https://www.autodl.com/docs/ssh_proxy/)转发 **6006** 端口，然后打开[面板](http://127.0.0.1:6006/)。
+1. 在自己的电脑上直接打开[面板](http://127.0.0.1:6006/)。远程实例请通过 [AutoDL SSH 隧道](https://www.autodl.com/docs/ssh_proxy/)转发 **6006** 端口，再用同一地址访问。
 2. 选择「文生视频 → 填入示例」，先试推荐分辨率、5 秒、12.5 fps。默认 16 步，实际时长会按模型支持的帧数取整。
 3. 点击「生成有声视频」。成片可播放、下载，保存在 `$MAGI_DATA/output/video/`。面板显示最近的 20 个文件。
 
-**原版 ComfyUI 画布**　单独转发 **8188**。从工作流浏览器的 `MAGI-2` 打开中文模板，`MAGI-2/English` 下是英文模板。后续启动会保留手动改过的副本，面板独立使用锁定版本的 API 模板。
+**原版 ComfyUI 画布**　本地直接访问 [8188 端口](http://127.0.0.1:8188/)，远程实例需单独转发。从工作流浏览器的 `MAGI-2` 打开中文模板，`MAGI-2/English` 下是英文模板。后续启动会保留手动改过的副本，面板独立使用锁定版本的 API 模板。
 
 **AutoDL.Art WebUI**　仅在有 HTTPS 和可信 IP 白名单的入口使用 `bash start.sh --pack split --web`。此单用户模式会将 6006 绑定到所有网卡，启用 HTTP Basic 认证。用户名 `magi`，随机密码保存在 `$MAGI_DATA/panel.password`，权限为 600。请勿将 8188 暴露到公网。按 Ctrl+C 停止服务后，还需在控制台关闭租用的实例。
 
