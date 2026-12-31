@@ -59,3 +59,39 @@ jobs:
           } finally {
             if (!$p.HasExited) { taskkill /pid $p.Id /t /f | Out-Null }
           }
+
+      - name: Install CUDA wheels and load real nodes on CPU (manual run only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $env:MAGI_ROOT = Join-Path $PWD '.magi-win'
+          $env:UV_CACHE_DIR = Join-Path $env:MAGI_ROOT 'cache'
+          $env:UV_LINK_MODE = 'hardlink'
+          $env:UV_HTTP_TIMEOUT = '300'
+          $py = Join-Path $env:MAGI_ROOT 'venv\Scripts\python.exe'
+          & $py -B -c 'import windows_launcher as w; w.packages(gpu=True)'
+          if ($LASTEXITCODE) { throw 'Windows CUDA package installation failed' }
+          & $py -B -c 'import torch, torchvision, torchaudio, av, huggingface_hub; print(torch.__version__, torch.version.cuda); assert torch.version.cuda == "12.8"'
+          if ($LASTEXITCODE) { throw 'Windows CUDA package imports failed' }
+          $comfy = Join-Path $env:MAGI_ROOT 'ComfyUI'
+          $p = Start-Process $py -WorkingDirectory $comfy -ArgumentList '-B','main.py','--cpu','--offline','--listen','127.0.0.1','--port','8188','--disable-auto-launch' -PassThru -NoNewWindow
+          try {
+            $url = 'http://127.0.0.1:8188'
+            $alive = $false
+            for ($i = 0; $i -lt 120; $i++) {
+              if ($p.HasExited) { throw 'ComfyUI exited during startup' }
+              try {
+                Invoke-RestMethod "$url/system_stats" -TimeoutSec 5 | Out-Null
+                $alive = $true
+                break
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (!$alive) { throw 'Timed out waiting for ComfyUI' }
+            foreach ($node in 'MAGI2HomeLoadModel','MAGI2HomeTextEncode','MAGI2HomeKSampler','MAGI2HomeDecode','MAGI2HomeEmptyLatent','MAGI2HomeReferences','MAGI2HomeEncodeReferences','LoadImage','LoadVideo','VAELoader','PreviewAny','CreateVideo','SaveVideo') {
+              $info = Invoke-RestMethod "$url/object_info/$node" -TimeoutSec 30
+              if (!$info.$node) { throw "Missing node $node" }
+              Write-Host "Verified $node"
+            }
+          } finally {
+            if (!$p.HasExited) { taskkill /pid $p.Id /t /f | Out-Null }
+          }
