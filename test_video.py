@@ -75,7 +75,8 @@ class Offline(unittest.TestCase):
             self.assertEqual((p/"file").read_text(), "keep")
 
     def test_public_mapping(self):
-        with tempfile.TemporaryDirectory() as td:
+        # Simulate the Linux AutoDL mount regardless of the test host.
+        with tempfile.TemporaryDirectory() as td, patch.object(deploy, "WINDOWS", False):
             base=Path(td)
             public=base/"unused-name"
             public.write_bytes(b"abc")
