@@ -308,6 +308,15 @@ class Studio:
         return web.FileResponse(path, headers={"Content-Type": "video/mp4"})
 
 
+def announce(message):
+    """aiohttp calls this after the listening socket has been bound."""
+    print(message, flush=True)
+    if os.environ.get("MAGI_OPEN_BROWSER") == "1" and not os.environ.get("MAGI_NO_BROWSER"):
+        import webbrowser
+        with contextlib.suppress(OSError, webbrowser.Error):
+            webbrowser.open("http://127.0.0.1:6006/")
+
+
 def run(root, pack, gpu, public):
     validate(NODE)
     for name in ("user", "input", "output", "scratch"):
@@ -332,11 +341,11 @@ def run(root, pack, gpu, public):
            "--user-directory", str(DATA/"user"), "--input-directory", str(DATA/"input"),
            "--output-directory", str(DATA/"output"), "--temp-directory", str(DATA/"scratch")]
     studio = Studio(DATA, NODE, gpu, pack, command=cmd, password=password)
-    web.run_app(studio.app(), host="0.0.0.0" if public else "127.0.0.1", port=6006, access_log=None)
+    web.run_app(studio.app(), host="0.0.0.0" if public else "127.0.0.1", port=6006, access_log=None, print=announce)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["--preview"]:
         raise SystemExit("本地只读预览用 python studio.py --preview，实际部署请用 bash start.sh / Use --preview for a UI preview or bash start.sh for generation.")
     web.run_app(Studio(DATA, NODE, {"name":"未连接 GPU", "vram":0, "free":0, "ram":0},
-                       "预览", endpoint=None).app(), host="127.0.0.1", port=6006, access_log=None)
+                       "预览", endpoint=None).app(), host="127.0.0.1", port=6006, access_log=None, print=announce)

@@ -13,8 +13,10 @@ def tr(zh, en):
 
 
 BASE = Path(__file__).resolve().parent
-STACK = Path(os.environ.get("MAGI_ROOT", "/root/magi-video-runtime")).expanduser().absolute()
-DATA = Path(os.environ.get("MAGI_DATA", "/root/autodl-tmp/magi-video")).expanduser().absolute()
+WINDOWS = os.name == "nt"
+STACK = Path(os.environ.get("MAGI_ROOT", BASE / ".magi-win" if WINDOWS else "/root/magi-video-runtime")).expanduser().absolute()
+DATA = Path(os.environ.get("MAGI_DATA", BASE / "magi-data" if WINDOWS else "/root/autodl-tmp/magi-video")).expanduser().absolute()
+SUPPORTED_CC = ((8, 6), (8, 9), (12, 0))
 COMFY = STACK / "ComfyUI"
 NODE = COMFY / "custom_nodes" / "ComfyUI-MAGI2-Mamad"
 FILES = json.loads((BASE / "models.json").read_text(encoding="utf8"))
@@ -48,7 +50,7 @@ def locate(item, data, overrides):
         candidates = [p]
     else:
         candidates = [dest(item, data), data / "weights" / name]
-        if item.get("public"):
+        if not WINDOWS and item.get("public"):
             candidates.append(Path(item["public"]))
     wrong = []
     for path in candidates:
@@ -65,7 +67,7 @@ def locate(item, data, overrides):
 
 def plan(pack="auto", data=DATA):
     config = data / "paths.json"
-    mapping = json.loads(config.read_text("utf8")) if config.is_file() else {}
+    mapping = json.loads(config.read_text("utf-8-sig")) if config.is_file() else {}
     if (not isinstance(mapping, dict) or not set(mapping) <= {v["name"] for v in FILES.values()}
             or not all(isinstance(path, str) for path in mapping.values())):
         raise ValueError(tr("paths.json 应为文件名到绝对路径的映射，文件名须见 models.json", "Use file names from models.json and absolute paths in paths.json."))
@@ -127,8 +129,24 @@ def link(src, dst):
             return
         dst.unlink()
     elif dst.exists():
+        if src.is_file() and dst.samefile(src):
+            return
         raise ValueError(tr(f"保留已有文件，无法建立链接：{dst}",
                       f"Leaving the existing file in place. Cannot link {dst}"))
+    if WINDOWS:
+        # NTFS hard links need no elevated privileges and allocate no second copy.
+        try:
+            os.link(src.resolve(strict=True), dst)
+            return
+        except OSError:
+            try:
+                dst.symlink_to(src.absolute())
+                return
+            except OSError as exc:
+                raise ValueError(tr(
+                    f"无法链接 {src.name}。请让模型和 MAGI_DATA 位于同一个 NTFS 卷。不会自动复制权重。",
+                    f"Cannot link {src.name}. Keep the weights and MAGI_DATA on one NTFS volume. No copy was made."
+                )) from exc
     dst.symlink_to(src.absolute())
 
 
@@ -172,10 +190,10 @@ def prepare(pack, paths, data=DATA, download=False, force=False):
 def device():
     import torch
     if not torch.cuda.is_available():
-        raise RuntimeError(tr("当前 PyTorch 无法访问 CUDA。请使用带卡的 NVIDIA 实例。", "PyTorch cannot access CUDA. Start an instance with an NVIDIA GPU."))
+        raise RuntimeError(tr("当前 PyTorch 无法访问 CUDA。请检查 NVIDIA 显卡和驱动。", "PyTorch cannot access CUDA. Check your NVIDIA GPU and driver."))
     props = torch.cuda.get_device_properties(0)
     cc = torch.cuda.get_device_capability(0)
-    if cc not in ((8, 6), (8, 9), (12, 0)):
+    if cc not in SUPPORTED_CC:
         raise RuntimeError(tr(f"当前显卡 {props.name} sm_{cc[0]}{cc[1]} 未列入此版 Mamad 部署支持范围。",
                       f"This build does not support {props.name} sm_{cc[0]}{cc[1]}."))
     free, total = torch.cuda.mem_get_info(0)
@@ -198,7 +216,8 @@ def doctor(pack, paths):
     gpu = device()
     print(tr("设备", "Device"), gpu)
     if not (NODE / "__init__.py").is_file():
-        raise ValueError(tr("缺少视频节点，请先执行 bash install.sh", "Missing video nodes. Run bash install.sh first."))
+        installer = "Start-Windows.bat" if WINDOWS else "bash install.sh"
+        raise ValueError(tr(f"缺少视频节点，请先执行 {installer}", f"Missing video nodes. Run {installer} first."))
     validate(NODE)
     print(tr("三个视频工作流结构检查通过", "All three video graphs passed structural validation."))
     if not all(paths.values()):
@@ -219,6 +238,8 @@ def main():
     opt = parser.parse_args()
     if opt.download and (opt.command != "prepare" or opt.pack == "auto"):
         parser.error(tr("下载时请明确指定 prepare --pack mix|qtip|split|full --download", "Choose a pack explicitly with prepare --pack mix|qtip|split|full --download"))
+    if opt.web and WINDOWS:
+        parser.error(tr("Windows 版只支持本机访问，请去掉 --web", "Windows is local only. Remove --web."))
     if opt.web and opt.command != "start":
         parser.error(tr("--web 仅用于 start", "Use --web with start."))
     if opt.pack not in ("auto", *PACKS):

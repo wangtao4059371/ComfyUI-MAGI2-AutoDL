@@ -27,3 +27,6 @@ input/
 user/
 active/
 magi-video-runtime/
+.magi-win/
+magi-data/
+*.part
