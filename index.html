@@ -44,8 +44,11 @@ select,input[type=number]{height:42px}input[type=number]{font-variant-numeric:ta
 #source{background:#141518;border:1px dashed #53555e;padding:13px 14px;border-radius:10px;margin:0 0 18px;cursor:pointer}
 #source:hover,#source.drag{border-color:var(--hot)}
 #filename{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:4px}
-#asset{display:block;max-width:100%;margin-top:6px;font-size:12px;color:#bcb9bf}
-::file-selector-button{background:#36363b;border:none;color:#eee;border-radius:5px;padding:5px 10px;margin-right:9px}
+#asset{position:absolute;width:1px;height:1px;opacity:0}
+#source:focus-within{outline:2px solid var(--hot);outline-offset:3px}
+.pick{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:12px}
+.pick b{flex:none;background:#36363b;border-radius:6px;padding:5px 10px;font-weight:500}
+#chosen{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bcb9bf}
 .run{width:100%;height:49px;background:var(--hot);color:#29150c;border-radius:10px;font-size:15px;font-weight:650;margin-top:9px}
 .run:hover{background:#ffc09b;color:#22130a}.run:disabled{color:#b9afab;background:#383134}
 #cancel{color:#f7ab86;border:1px solid #7b5643;background:#2f221d}
@@ -73,45 +76,60 @@ video{width:100%;height:100%;max-height:100%;object-fit:contain;background:#0809
 footer{border-top:1px solid var(--edge);display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:#97969b;font-size:12px;margin-top:24px;padding:18px 0 25px}
 footer a{color:#bbb}
 @media(max-width:885px){main{grid-template-columns:1fr;max-width:660px;gap:16px}header,footer{max-width:660px}.brand small{display:none}header{padding-top:16px}.panel{padding:17px}.viewer{gap:16px}.tabs button{font-size:13px}.slate{bottom:8%}#hint{font-size:12px}#state{font-size:11px}.row{gap:10px}.eq{margin-bottom:5px}}
+.switch{display:flex;border:1px solid #44454c;border-radius:9px;padding:3px;gap:2px;background:#161719}
+.switch button{font-size:12px;padding:4px 10px;line-height:18px;border-radius:6px;color:#b9bac0;min-width:39px}
+.switch button[aria-pressed=true]{color:#ffab7c;background:#40312d}
+header .right{gap:22px}
+html[lang=en] .tabs button{font-size:13px}
+#example:disabled{color:var(--muted)}
+@media(max-width:1000px){html[lang=en] .tabs button{font-size:12px;padding:0 3px}}
+@media(max-width:500px){.brand{gap:8px}.brand strong{font-size:18px}.mark{width:29px;height:29px}header .right{gap:12px}.switch button{font-size:11px;padding:3px 6px;min-width:28px}.mini{font-size:11px}html[lang=en] #hint{max-width:92%;font-size:11px}.field input,.field select{padding:8px 7px}}
+@media(max-width:385px){.panel{padding:13px}html[lang=en] .tabs button{font-size:11px}.tabs button{padding:0}.brand strong{font-size:16px}#state{max-width:76px;line-height:1.2}.eq{margin-bottom:0}.slate strong{font-size:19px}}
 </style>
 </head>
 <body>
 <header>
- <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#ff9965"/><path d="M8 29V11L20 19 32 11V29L20 21Z" fill="#201917"/><path d="M17 15V25L25 20Z" fill="#fff1df"/></svg><strong>MAGI-2</strong><small>有声视频工作台</small></div>
- <span id="state" role="status">正在连接</span>
+ <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#ff9965"/><path d="M8 29V11L20 19 32 11V29L20 21Z" fill="#201917"/><path d="M17 15V25L25 20Z" fill="#fff1df"/></svg><strong>MAGI-2</strong><small data-zh="有声视频工作台" data-en="Video Studio">有声视频工作台</small></div>
+ <div class="right">
+  <span id="state" role="status" data-zh="正在连接" data-en="Connecting">正在连接</span>
+  <div class="switch" role="group" aria-label="语言 / Language">
+    <button type="button" data-lang="zh" lang="zh-CN" aria-pressed="true">中文</button>
+    <button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button>
+  </div>
+ </div>
 </header>
 <main>
 <section class="panel">
-  <div class="bar"><h1>创作视频</h1><span class="kicker">482B &nbsp;/&nbsp; ComfyUI</span></div>
+  <div class="bar"><h1 data-zh="创作视频" data-en="Create a video">创作视频</h1><span class="kicker">482B &nbsp;/&nbsp; ComfyUI</span></div>
   <form id="maker">
     <div class="tabs" role="group" aria-label="视频模式">
-     <button type="button" data-mode="t2v" aria-pressed="true">文生视频</button>
-     <button type="button" data-mode="first_frame" aria-pressed="false">首帧视频</button>
-     <button type="button" data-mode="references" aria-pressed="false">动作参考</button>
+     <button type="button" data-mode="t2v" aria-pressed="true" data-zh="文生视频" data-en="Text to video">文生视频</button>
+     <button type="button" data-mode="first_frame" aria-pressed="false" data-zh="首帧视频" data-en="First frame">首帧视频</button>
+     <button type="button" data-mode="references" aria-pressed="false" data-zh="动作参考" data-en="Motion guide">动作参考</button>
     </div>
-    <label id="source" hidden><strong id="filename"></strong><small id="filehelp"></small><input id="asset" type="file"></label>
-    <div class="bar"><label for="prompt">画面与声音</label><button id="example" type="button">填入示例 ↗</button></div>
+    <label id="source" hidden><strong id="filename"></strong><small id="filehelp"></small><input id="asset" type="file"><span class="pick"><b data-zh="选择文件" data-en="Choose file">选择文件</b><span id="chosen" aria-live="polite"></span></span></label>
+    <div class="bar"><label for="prompt" data-zh="画面与声音" data-en="Scene and sound">画面与声音</label><button id="example" type="button" data-zh="填入示例 ↗" data-en="Use example ↗">填入示例 ↗</button></div>
     <textarea id="prompt" required maxlength="6000" placeholder="描述主体动作、运镜和环境声。比如，一艘木船驶出晨雾，镜头缓缓跟随，近处传来船桨划水声。"></textarea>
     <div class="mini"><span id="prompthelp">台词可用引号标出</span><span id="count">0 / 6000</span></div>
     <div class="row">
-      <div class="field"><label for="ratio">画幅</label><select id="ratio"><option value="wide">横屏</option><option value="tall">竖屏</option></select></div>
-      <div class="field"><label for="size">分辨率</label><select id="size"><option value="368p">640 × 368</option><option value="480p">848 × 480</option><option value="512p">896 × 512</option><option value="720p">1280 × 720</option></select></div>
+      <div class="field"><label for="ratio" data-zh="画幅" data-en="Orientation">画幅</label><select id="ratio"><option value="wide" data-zh="横屏" data-en="Landscape">横屏</option><option value="tall" data-zh="竖屏" data-en="Portrait">竖屏</option></select></div>
+      <div class="field"><label for="size" data-zh="分辨率" data-en="Resolution">分辨率</label><select id="size"><option value="368p">640 × 368</option><option value="480p">848 × 480</option><option value="512p">896 × 512</option><option value="720p">1280 × 720</option></select></div>
     </div>
     <div class="row">
-      <div class="field"><label for="seconds">目标时长</label><select id="seconds"><option value="3">3 秒</option><option selected value="5">5 秒</option><option value="8">8 秒</option><option value="10">10 秒</option></select></div>
-      <div class="field"><label for="fps">帧率</label><select id="fps"><option>12.5</option><option>25</option></select></div>
-      <div class="field"><div class="bar"><label for="seed">种子</label><button type="button" aria-label="随机种子" id="roll">⤨</button></div><input type="number" id="seed" min="0" max="4294967295" step="1" value="42" required></div>
+      <div class="field"><label for="seconds" data-zh="目标时长" data-en="Duration">目标时长</label><select id="seconds"><option value="3">3 秒</option><option selected value="5">5 秒</option><option value="8">8 秒</option><option value="10">10 秒</option></select></div>
+      <div class="field"><label for="fps" data-zh="帧率" data-en="FPS">帧率</label><select id="fps"><option>12.5</option><option>25</option></select></div>
+      <div class="field"><div class="bar"><label for="seed" data-zh="种子" data-en="Seed">种子</label><button type="button" aria-label="随机种子" id="roll">⤨</button></div><input type="number" id="seed" min="0" max="4294967295" step="1" value="42" required></div>
     </div>
     <div id="tip">首次建议 5 秒、12.5 fps，时长按模型帧数取整。</div>
     <button class="run" id="go" type="submit" disabled>生成有声视频 &nbsp; →</button>
-    <button class="run" id="cancel" type="button" hidden>取消当前任务</button>
+    <button class="run" id="cancel" type="button" hidden data-zh="取消当前任务" data-en="Cancel job">取消当前任务</button>
     <p id="notice" role="alert" hidden></p>
   </form>
-  <div id="gpu"></div>
+  <div id="gpu" hidden></div>
 </section>
 <div class="viewer">
  <section class="panel">
-  <div class="bar"><h2>视频预览</h2><span id="time">MP4 · 立体声</span></div>
+  <div class="bar"><h2 data-zh="视频预览" data-en="Video preview">视频预览</h2><span id="time" data-zh="MP4 · 立体声" data-en="MP4 · Stereo">MP4 · 立体声</span></div>
   <div class="screen" id="screen">
    <svg id="land" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
@@ -130,131 +148,259 @@ footer a{color:#bbb}
     <g stroke="#ffe3c5" stroke-width="2" opacity=".45" fill="none"><path d="M32 62V32H62 M898 32H928V62 M32 478V508H62 M898 508H928V478"/></g>
    </svg>
    <div id="slate" class="slate"><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-     <strong id="phase" aria-live="polite">等待第一个镜头</strong>
-     <span id="hint">生成结束后，可在这里播放并下载。</span>
+     <strong id="phase" aria-live="polite" data-zh="等待第一个镜头" data-en="Your first shot">等待第一个镜头</strong>
+     <span id="hint" data-zh="生成结束后，可在这里播放并下载。" data-en="Play or download your video here when it’s ready.">生成结束后，可在这里播放并下载。</span>
    </div>
    <video hidden controls preload="metadata" playsinline id="player"></video>
   </div>
-  <div class="bar meta"><span id="spec">16 步采样 · 画面与声音同步生成</span><a id="download" class="action" hidden download>下载 MP4 ↓</a></div>
+  <div class="bar meta"><span id="spec">16 步采样 · 画面与声音同步生成</span><a id="download" class="action" hidden download data-zh="下载 MP4 ↓" data-en="Download MP4 ↓">下载 MP4 ↓</a></div>
  </section>
  <section class="panel history">
-   <div class="bar"><h2>最近生成</h2><button id="refresh">刷新</button></div>
-   <div id="empty">这里会保留当前实例最近的 20 条视频记录。</div>
+   <div class="bar"><h2 data-zh="最近生成" data-en="Recent clips">最近生成</h2><button id="refresh" data-zh="刷新" data-en="Refresh">刷新</button></div>
+   <div id="empty" data-zh="这里会保留当前实例最近的 20 条视频记录。" data-en="The last 20 clips from this instance will appear here.">这里会保留当前实例最近的 20 条视频记录。</div>
    <div id="list"></div>
  </section>
 </div>
 </main>
-<footer><span>非官方部署工具 · 使用 MAGI-2 进行商业活动须另获书面许可</span><a href="https://github.com/SandAI-org/MAGI-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">查看模型许可 ↗</a></footer>
+<footer><span data-zh="非官方部署工具 · 使用 MAGI-2 进行商业活动须另获书面许可" data-en="Unofficial tool · Commercial use of MAGI-2 requires separate written permission.">非官方部署工具 · 使用 MAGI-2 进行商业活动须另获书面许可</span><a href="https://github.com/SandAI-org/MAGI-2/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-zh="查看模型许可 ↗" data-en="Model license ↗">查看模型许可 ↗</a></footer>
 <script>
 "use strict";
-const el=id=>document.getElementById(id);
-const tabs=[...document.querySelectorAll("[data-mode]")];
-let mode="t2v", meta, busy=false, sending=false, changed=false, last="", fetching=false, active;
-const drafts={}; const sizes=[[640,368],[848,480],[896,512],[1280,720]];
-function notice(txt=""){el("notice").hidden=!txt;el("notice").textContent=txt}
-function count(){el("count").textContent=el("prompt").value.length+" / 6000"}
+const el = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll("[data-mode]")];
+const sizes = [[640,368],[848,480],[896,512],[1280,720]];
+const drafts = {};
+let lang = navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+try {
+  const preferred = localStorage.getItem("magi.lang");
+  if (["zh","en"].includes(preferred)) lang = preferred;
+} catch {}
+const tr = (zh,en) => lang === "en" ? en : zh;
+let mode = "t2v", meta, busy=false, sending=false, changed=false, fetching=false, active;
+let lastList="", currentClip="", submitted="", offline=false, revision=0;
+function notice(txt=""){
+  el("notice").hidden=!txt;
+  el("notice").textContent=txt;
+}
+function count(){
+  el("count").textContent=el("prompt").value.length+" / 6000";
+}
 function feedback(){
- const tall=el("ratio").value==="tall";
- [...el("size").options].forEach((o,i)=>{o.textContent=(tall?[...sizes[i]].reverse():sizes[i]).join(" × ")});
- const heavy=el("size").value==="720p"||Number(el("seconds").value)>5||el("fps").value==="25";
- el("tip").textContent=heavy?"高分辨率、长片或 25 fps 会占用更多内存。显存紧张时请先降低规格。":"首次建议 5 秒、12.5 fps，时长按模型帧数取整。";
+  const tall=el("ratio").value==="tall";
+  [...el("size").options].forEach((o,i)=>{
+    o.textContent=(tall?[...sizes[i]].reverse():sizes[i]).join(" × ");
+  });
+  const heavy=el("size").value==="720p"||Number(el("seconds").value)>5||el("fps").value==="25";
+  el("tip").textContent=heavy ?
+    tr("高分辨率、长片或 25 fps 会占用更多内存。显存紧张时请先降低规格。",
+       "Higher resolution, longer clips and 25 fps need more memory. Reduce these settings if memory runs low.") :
+    tr("首次建议 5 秒、12.5 fps，时长按模型帧数取整。","Start with 5 seconds at 12.5 fps. Duration rounds to a supported frame count.");
+}
+function selectedFile(){
+  el("chosen").textContent=el("asset").files[0]?.name||tr("未选择文件","No file selected");
+}
+el("asset").onchange=selectedFile;
+function modeLabels(){
+  selectedFile();
+  const v=mode==="references";
+  el("filename").textContent=v?tr("上传参考视频","Upload a motion reference"):tr("上传已有首帧","Upload a first frame");
+  el("filehelp").textContent=v ?
+    tr("MP4、MOV 或 WebM · 2–30 秒 · 96 MiB 以内","MP4, MOV or WebM · 2–30 s · up to 96 MiB") :
+    tr("PNG、JPG 或 WebP · 仅作为起始画面","PNG, JPG or WebP · used as the opening frame");
+  el("prompt").placeholder=v ?
+    tr("描述新场景与主体，用 ref_1 指代参考视频的动作。","Describe your new scene and subject. Use ref_1 for the motion in the video.") :
+    mode==="first_frame" ?
+    tr("描述上传首帧之后的动作、镜头和声音。","Describe what moves after the opening frame, how the camera follows and what we hear.") :
+    tr("木船驶出晨雾，镜头缓缓跟随，近处传来船桨划水声……","A wooden boat emerges from the mist. The camera follows as two oars dip into the water…");
+  el("prompthelp").textContent=v ?
+    tr("默认不采用参考片的声音","Reference audio is off") :
+    tr("台词可用引号标出","Use quotes for dialogue");
 }
 function setmode(value){
- drafts[mode]=el("prompt").value; mode=value;
- tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.mode===mode)));
- const v=mode==="references"; el("source").hidden=mode==="t2v";
- el("asset").value="";el("asset").required=mode!=="t2v";el("asset").accept=v?".mp4,.mov,.webm":".png,.jpg,.jpeg,.webp";
- el("filename").textContent=v?"上传参考视频":"上传已有首帧";
- el("filehelp").textContent=v?"MP4、MOV 或 WebM · 2–30 秒 · 96 MiB 以内":"PNG、JPG 或 WebP · 仅作为起始画面";
- el("prompt").value=drafts[mode]||"";
- el("prompt").placeholder=v?"描述新场景与主体，用 ref_1 指代参考视频的动作。":mode==="first_frame"?"描述上传首帧之后的动作、镜头和声音。":"木船驶出晨雾，镜头缓缓跟随，近处传来船桨划水声……";
- el("prompthelp").textContent=v?"默认不采用参考片的声音":"台词可用引号标出";
- if(meta&&!changed)el("size").value=meta.suggested[mode];
- feedback();count();notice(meta?.problem||"")
+  if(mode===value)return;
+  drafts[mode]=el("prompt").value;
+  mode=value;
+  tabs.forEach(t=>t.setAttribute("aria-pressed",String(t.dataset.mode===mode)));
+  el("source").hidden=mode==="t2v";
+  el("asset").value="";
+  el("asset").required=mode!=="t2v";
+  el("asset").accept=mode==="references"?".mp4,.mov,.webm":".png,.jpg,.jpeg,.webp";
+  el("prompt").value=drafts[mode]||"";
+  if(meta&&!changed)el("size").value=meta.suggested[mode];
+  modeLabels();
+  feedback();
+  count();
+  notice(meta?.problem||"");
 }
-tabs.forEach(t=>t.onclick=()=>{if(mode!==t.dataset.mode)setmode(t.dataset.mode)});
-el("prompt").oninput=count;el("example").onclick=()=>{if(meta){el("prompt").value=meta.examples[mode];count()}};
+function translate(){
+  document.documentElement.lang=lang==="en"?"en":"zh-CN";
+  document.title="MAGI-2 · "+tr("有声视频工作台","Video Studio");
+  document.querySelectorAll("[data-en]").forEach(n=>n.textContent=tr(n.dataset.zh,n.dataset.en));
+  document.querySelectorAll("[data-lang]").forEach(n=>n.setAttribute("aria-pressed",String(n.dataset.lang===lang)));
+  document.querySelector(".tabs").setAttribute("aria-label",tr("视频模式","Video mode"));
+  el("roll").setAttribute("aria-label",tr("随机种子","Random seed"));
+  [...el("seconds").options].forEach(o=>o.textContent=o.value+tr(" 秒"," s"));
+  modeLabels();
+  feedback();
+  showSpec();
+  buttons();
+}
+tabs.forEach(t=>t.onclick=()=>setmode(t.dataset.mode));
+document.querySelectorAll("[data-lang]").forEach(n=>n.onclick=()=>{
+  if(n.dataset.lang===lang)return;
+  lang=n.dataset.lang;
+  try {localStorage.setItem("magi.lang",lang)}catch{}
+  revision++;
+  notice();
+  translate();
+  refresh(true);
+});
+el("prompt").oninput=count;
+el("example").onclick=()=>{
+  if(meta?.lang===lang){el("prompt").value=meta.examples[mode];count()}
+};
 el("roll").onclick=()=>{el("seed").value=crypto.getRandomValues(new Uint32Array(1))[0]};
-el("size").onchange=()=>{changed=true;feedback()};["ratio","seconds","fps"].forEach(id=>el(id).onchange=feedback);
+el("size").onchange=()=>{changed=true;feedback()};
+["ratio","seconds","fps"].forEach(id=>el(id).onchange=feedback);
 const clipurl=name=>"clips/"+encodeURIComponent(name);
+function showSpec(){
+  el("spec").textContent = currentClip ?
+    tr("镜头 ","Clip ")+currentClip.slice(6,14).toUpperCase()+" · MP4" :
+    submitted ? submitted.spec+tr(" · 种子 "," · Seed ")+submitted.seed :
+    tr("16 步采样 · 画面与声音同步生成","16 steps · Synchronized video and audio");
+}
 function play(name){
- el("player").src=clipurl(name);el("download").href=clipurl(name);el("download").download=name;
- el("land").style.display="none";el("slate").hidden=true;el("player").hidden=false;el("download").hidden=false;
- el("spec").textContent="镜头 "+name.slice(6,14).toUpperCase()+" · MP4";
+  currentClip=name;
+  el("player").src=clipurl(name);
+  el("download").href=clipurl(name);
+  el("download").download=name;
+  el("land").style.display="none";
+  el("slate").hidden=true;
+  el("player").hidden=false;
+  el("download").hidden=false;
+  showSpec();
 }
 function draw(clips){
- const key=clips.join();if(key===last)return;last=key;
- el("list").replaceChildren();el("empty").hidden=!!clips.length;
- for(const name of clips){
-  const row=document.createElement("div");row.className="record";
-  const b=document.createElement("button");b.textContent="▷  "+name;b.onclick=()=>play(name);b.title=name;
-  const a=document.createElement("a");a.href=clipurl(name);a.download=name;a.textContent="下载 ↓";
-  row.append(b,a);el("list").append(row)
- }
+  const key=lang+clips.join();
+  if(key===lastList)return;
+  lastList=key;
+  el("list").replaceChildren();
+  el("empty").hidden=!!clips.length;
+  for(const name of clips){
+    const row=document.createElement("div");
+    row.className="record";
+    const b=document.createElement("button");
+    b.textContent="▷  "+name;
+    b.onclick=()=>play(name);
+    b.title=name;
+    const a=document.createElement("a");
+    a.href=clipurl(name);
+    a.download=name;
+    a.textContent=tr("下载 ↓","Download ↓");
+    row.append(b,a);
+    el("list").append(row);
+  }
 }
-async function call(url,options){
- const r=await fetch(url,options);
- const data=await r.json().catch(()=>({error:"服务暂时不可用（"+r.status+"）"}));
- if(!r.ok)throw Error(data.error||"连接失败");return data
+async function call(url,options={}){
+  const r=await fetch(url,{...options, headers:{...options.headers,"X-Magi-Lang":lang}});
+  const data=await r.json().catch(()=>({error:tr("服务暂时不可用","Service unavailable")+" ("+r.status+")"}));
+  if(!r.ok)throw Error(data.error||tr("连接失败","Connection failed"));
+  return data;
 }
 const post=body=>({method:"POST",headers:{"X-Magi-Panel":"video"},body});
 function buttons(){
- el("go").disabled=sending||!meta?.ready||busy;el("go").hidden=busy;
- el("go").textContent=sending?"正在提交…":"生成有声视频   →";
- el("cancel").hidden=!busy;el("cancel").disabled=active?.state==="cancelling"
+  el("example").disabled=meta?.lang!==lang;
+  el("go").disabled=sending||offline||!meta?.ready||busy;
+  el("go").hidden=busy;
+  el("go").textContent=sending?tr("正在提交…","Submitting…"):tr("生成有声视频   →","Generate video with sound   →");
+  el("cancel").hidden=!busy;
+  el("cancel").disabled=active?.state==="cancelling";
 }
 function elapsed(t){
- const sec=Math.max(0, Math.floor(t.elapsed??(Date.now()/1000-t.start)));
- return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")
+  const sec=Math.max(0,Math.floor(t.elapsed??(Date.now()/1000-t.start)));
+  return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
 }
-async function refresh(){
- if(fetching)return;fetching=true;
- try{
-  const data=await call("status");const first=!meta; meta=data;
-  if(first&&!changed){el("size").value=data.suggested[mode];feedback()}
-  el("state").textContent=data.ready?"推理服务已就绪":data.problem?"推理未连接":"正在加载 ComfyUI";
-  el("state").classList.toggle("online",data.ready);
-  el("gpu").textContent=data.gpu.vram?data.gpu.name+" · "+data.gpu.vram+" GiB 显存 · "+data.pack:"仅预览界面";
-  const prior=active;active=data.task;busy=["waiting","running","cancelling"].includes(active?.state)&&data.ready;
-  el("screen").classList.toggle("busy",busy);
-  if(data.problem)notice(data.problem);else if(el("notice").textContent.includes("连接中断"))notice();
-  if(busy){
-   el("time").textContent=elapsed(active);
-   el("phase").textContent=({waiting:"等待采样",running:"正在生成有声视频",cancelling:"正在取消"})[active.state];
-   el("hint").textContent="任务 "+active.id.slice(0,8)+" · 首次加载需要一些时间";
-  }else{
-   el("time").textContent=active?.elapsed?"用时 "+elapsed(active):"MP4 · 立体声";
-   el("phase").textContent=active?.state==="cancelled"?"已取消任务":active?.state==="error"?"视频生成失败":"等待第一个镜头";
-   el("hint").textContent="生成结束后，可在这里播放并下载。";
-   if(active?.error&&prior?.state!=="error")notice(active.error);
-   if(active?.state==="done"&&(prior?.state!=="done"||prior?.id!==active.id)){
-    const clip=data.clips.find(c=>c.startsWith("MAGI2_"+active.id+"_"));if(clip)play(clip)
-   }
-  }
-  draw(data.clips);buttons()
- }catch(e){el("state").textContent="连接中断";el("state").classList.remove("online");el("go").disabled=true;notice("连接中断，稍后自动重试。")}
- finally{fetching=false}
+async function refresh(force=false){
+  if(fetching&&!force)return;
+  const id=revision;
+  fetching=true;
+  try{
+    const data=await call("status");
+    if(id!==revision)return;
+    const first=!meta;
+    meta=data;
+    if(first&&!changed){el("size").value=data.suggested[mode];feedback()}
+    el("state").textContent=data.ready?tr("推理服务已就绪","Ready"):
+      !data.gpu.vram?tr("界面预览","Preview mode"):
+      data.problem?tr("推理未连接","Disconnected"):tr("正在加载 ComfyUI","Loading ComfyUI");
+    el("state").classList.toggle("online",data.ready);
+    el("gpu").hidden=!data.gpu.vram;
+    el("gpu").textContent=data.gpu.name+" · "+data.gpu.vram+tr(" GiB 显存 · "," GiB VRAM · ")+data.pack;
+    const prior=active;
+    active=data.task;
+    busy=["waiting","running","cancelling"].includes(active?.state)&&data.ready;
+    el("screen").classList.toggle("busy",busy);
+    if(offline)notice();
+    offline=false;
+    if(data.problem)notice(data.problem);
+    if(busy){
+      el("time").textContent=elapsed(active);
+      el("phase").textContent=({waiting:tr("等待采样","In the queue"),running:tr("正在生成有声视频","Generating your video"),cancelling:tr("正在取消","Cancelling")})[active.state];
+      el("hint").textContent=tr("任务 ","Job ")+active.id.slice(0,8)+tr(" · 首次加载需要一些时间"," · First load can take a while");
+    }else{
+      el("time").textContent=active?.elapsed?tr("用时 ","Elapsed ")+elapsed(active):tr("MP4 · 立体声","MP4 · Stereo");
+      el("phase").textContent=active?.state==="cancelled"?tr("已取消任务","Job cancelled"):
+        active?.state==="error"?tr("视频生成失败","Generation failed"):tr("等待第一个镜头","Your first shot");
+      el("hint").textContent=tr("生成结束后，可在这里播放并下载。","Play or download your video here when it’s ready.");
+      if(active?.error&&(force||prior?.state!=="error"))notice(active.error);
+      if(active?.state==="done"&&(prior?.state!=="done"||prior?.id!==active.id)){
+        const clip=data.clips.find(c=>c.startsWith("MAGI2_"+active.id+"_"));
+        if(clip)play(clip);
+      }
+    }
+    draw(data.clips);buttons();
+  }catch(e){
+    if(id!==revision)return;
+    offline=true;
+    el("state").textContent=tr("连接中断","Offline");
+    el("state").classList.remove("online");
+    buttons();
+    notice(tr("连接中断，稍后自动重试。","Connection lost. Retrying automatically."));
+  }finally{if(id===revision)fetching=false}
 }
 el("maker").onsubmit=async event=>{
- event.preventDefault();if(sending||busy||!meta?.ready)return;
- const form=new FormData();const params={mode};for(const k of ["prompt","seconds","size","ratio","fps","seed"])params[k]=el(k).value;
- if(!params.prompt.trim())return notice("请先填写提示词。");
- form.set("params",JSON.stringify(params));
- if(mode!=="t2v"){
-  const file=el("asset").files[0];if(!file||file.size>96*1024*1024)return notice("请选择一份不超过 96 MiB 的素材。");
-  form.set("media",file)
- }
- notice();sending=true;buttons();
- try{
-  const data=await call("generate",post(form));active=data;busy=true;
-  el("player").pause();el("player").hidden=true;el("download").hidden=true;el("land").style.display="";el("slate").hidden=false;
-  el("spec").textContent=el("size").selectedOptions[0].textContent+" · "+params.seconds+" 秒 · "+params.fps+" fps · 种子 "+params.seed;
- }catch(e){notice(e.message)}
- finally{sending=false;buttons();await refresh()}
+  event.preventDefault();
+  if(sending||busy||offline||!meta?.ready)return;
+  const form=new FormData();
+  const params={mode};
+  for(const k of ["prompt","seconds","size","ratio","fps","seed"])params[k]=el(k).value;
+  if(!params.prompt.trim())return notice(tr("请先填写提示词。","Enter a prompt first."));
+  form.set("params",JSON.stringify(params));
+  if(mode!=="t2v"){
+    const file=el("asset").files[0];
+    if(!file||file.size>96*1024*1024)return notice(tr("请选择一份不超过 96 MiB 的素材。","Choose one file up to 96 MiB."));
+    form.set("media",file);
+  }
+  const spec=el("size").selectedOptions[0].textContent+" · "+params.seconds+" s · "+params.fps+" fps";
+  notice();sending=true;buttons();
+  try{
+    const data=await call("generate",post(form));
+    active=data;busy=true;
+    el("player").pause();el("player").hidden=true;el("download").hidden=true;
+    el("land").style.display="";el("slate").hidden=false;
+    currentClip="";submitted={spec,seed:params.seed};
+    showSpec();
+  }catch(e){notice(e.message)}
+  finally{sending=false;buttons();await refresh()}
 };
-el("refresh").onclick=refresh;
-el("cancel").onclick=async()=>{if(!active||!busy)return;el("cancel").disabled=true;try{await call("cancel/"+active.id,post());await refresh()}catch(e){notice(e.message);buttons()}};
-refresh();setInterval(refresh,2800)
+el("refresh").onclick=()=>refresh();
+el("cancel").onclick=async()=>{
+  if(!active||!busy)return;
+  el("cancel").disabled=true;
+  try{await call("cancel/"+active.id,post());await refresh()}catch(e){notice(e.message);buttons()}
+};
+translate();
+refresh();
+setInterval(()=>refresh(),2800);
 </script>
 </body>
 </html>

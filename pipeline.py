@@ -17,6 +17,21 @@ TITLES = {"MAGI2HomeLoadModel": "载入 MAGI-2", "MAGI2HomeTextEncode": "画面�
           "MAGI2HomeReferences": "参考素材", "MAGI2HomeEncodeReferences": "参考编码",
           "VAELoader": "载入视频解码器", "CreateVideo": "合成视频和音轨", "SaveVideo": "导出 MP4",
           "PreviewAny": "耗时与显存"}
+
+MODES_EN = {"t2v": "Text to video", "first_frame": "First frame", "references": "Motion reference"}
+EXAMPLES_EN = {
+    "t2v": "At dawn, a wooden boat glides out of mist on a quiet river. Track it just above the water as its oars ripple the surface and sunlight touches the bow. Close splashes and two distant bird calls. One continuous shot, no captions.",
+    "first_frame": "Start on the supplied frame and slowly push in. Keep the subject unchanged. A band of warm light moves across it from the left. A gentle breeze rustles in the background. One shot, no captions.",
+    "references": "A small white ceramic robot follows the movements and rhythm of ref_1 on a brightly lit wooden stage. Keep the whole robot in frame with a fixed camera. Time the sound of its footsteps to each movement.",
+}
+TITLES_EN = {
+    "MAGI2HomeLoadModel": "Load MAGI-2", "MAGI2HomeTextEncode": "Describe the scene and sound",
+    "MAGI2HomeEmptyLatent": "Frame size, duration and frame rate", "MAGI2HomeKSampler": "Sample video and sound",
+    "MAGI2HomeDecode": "Decode video and sound", "LoadImage": "Choose a first frame",
+    "LoadVideo": "Choose a motion reference", "MAGI2HomeReferences": "Reference media",
+    "MAGI2HomeEncodeReferences": "Encode references", "VAELoader": "Load the video VAE",
+    "CreateVideo": "Combine video and sound", "SaveVideo": "Save MP4", "PreviewAny": "Timing and memory",
+}
 MEDIA = {"first_frame": {".jpg", ".jpeg", ".png", ".webp"}, "references": {".mp4", ".webm", ".mov"}}
 
 
@@ -72,7 +87,7 @@ def validate(node):
         template(node, mode, False)
 
 
-def parse(params):
+def parse(params, lang="zh"):
     mode = params.get("mode", "t2v")
     prompt = params.get("prompt", "").strip()
     if mode not in MODES or not 1 <= len(prompt) <= 6000:
@@ -93,7 +108,7 @@ def parse(params):
     if seconds not in (3, 5, 8, 10) or fps not in (12.5, 25) or not 0 <= seed <= 4294967295:
         raise ValueError("支持 3/5/8/10 秒、12.5/25 fps 和 0–4294967295 的种子")
     if mode == "references" and "ref_1" not in prompt:
-        prompt = "模仿 ref_1 中的动作。" + prompt
+        prompt = ("Follow the motion of ref_1. " if lang == "en" else "模仿 ref_1 中的动作。") + prompt
     return dict(mode=mode, prompt=prompt, width=width, height=height, seconds=seconds, fps=fps, seed=seed)
 
 
@@ -121,22 +136,26 @@ def graph_for(node, options, media, job, graph=None):
     return graph
 
 
-def install_graphs(node, user, gpu):
+def install_graphs(node, user, gpu, lang="zh"):
     """Install editable canvas graphs in a new user's workspace without replacing edits."""
     dest = Path(user) / "default" / "workflows" / "MAGI-2"
+    modes, titles, examples = MODES, TITLES, EXAMPLES
+    if lang == "en":
+        dest = dest / "English"
+        modes, titles, examples = MODES_EN, TITLES_EN, EXAMPLES_EN
     dest.mkdir(parents=True, exist_ok=True)
-    for mode, title in MODES.items():
+    for mode, title in modes.items():
         path = dest / (title + ".json")
         if path.exists():
             continue
         g = template(node, mode, False)
         for n in g["nodes"]:
             kind = n["type"]
-            if kind in TITLES:
-                n["title"] = TITLES[kind]
+            if kind in titles:
+                n["title"] = titles[kind]
             vals = n.get("widgets_values", [])
             if kind == "MAGI2HomeTextEncode":
-                vals[1] = EXAMPLES[mode]
+                vals[1] = examples[mode]
             elif kind == "MAGI2HomeEmptyLatent":
                 vals[:4] = [*SIZES[recommend(gpu, mode)], 5, 12.5]
             elif kind == "MarkdownNote":
@@ -145,5 +164,12 @@ def install_graphs(node, user, gpu):
                            + {"t2v": "填写动作、镜头和环境声音。", "first_frame": "选择已有首帧，再描述接下来的动作。",
                               "references": "上传参考视频，在提示词中使用 ref_1。"}[mode]
                            + "\n\n基于 Mamad 2.9.2 模板调整了中文标题、提示词和推荐参数。请遵守 MAGI 社区许可。")
+                if lang == "en":
+                    tip = {"t2v": "Describe the action, camera and ambient sounds.",
+                           "first_frame": "Choose a source image, then describe what happens next.",
+                           "references": "Choose a reference video and refer to it as ref_1."}[mode]
+                    vals[0] = (f"**{title}** · 16 steps, MP4 with sound. Start with 5 seconds.\n\n"
+                               f"{tip}\n\nAdapted from Mamad 2.9.2 with new titles, prompts and defaults. "
+                               "The MAGI community license applies.")
         with path.open("x", encoding="utf8") as f:
             json.dump(g, f, indent=2, ensure_ascii=False)

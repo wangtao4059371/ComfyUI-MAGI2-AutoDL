@@ -1,62 +1,97 @@
-# ComfyUI + MAGI-2  ·  有声视频工作台
+<div align="center">
 
-面向 AutoDL 单张 NVIDIA 显卡的中文部署工具。使用 482B 版 MAGI-2 的社区量化权重，输出带声音的 MP4。只提供三条视频工作流。
+# ComfyUI + MAGI-2 for AutoDL
 
-| 模式 | 输入 | 用途 |
+**Single-GPU video generation with synchronized sound**
+
+中文和英文双语视频工作台 · 文生视频 · 首帧视频 · 动作参考
+
+**English** · [简体中文](README.zh-CN.md) · [Download ZIP](https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL/archive/refs/heads/main.zip) · [Report an issue](https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL/issues)
+
+</div>
+
+Start with a prompt, an existing first frame or a motion reference. Export an MP4 with sound from a browser panel, or edit the workflow in the original ComfyUI canvas. The panel runs on the same machine as ComfyUI.
+
+[![English video studio in preview mode, showing the prompt, video controls and an empty player](preview-en.png)](preview-en.png)
+
+> **Validation status** · The local test suite covers all three pinned workflow graphs and the panel’s interaction with a simulated ComfyUI server. A full render on an AutoDL GPU and the performance of public storage mounts are still unverified.
+
+[Preview without a GPU](#preview-without-a-gpu) · [GPU setup](#gpu-setup) · [Model packs](#model-packs) · [First clip](#first-clip) · [Troubleshooting](#troubleshooting)
+
+## Three video workflows
+
+| Mode | Supply | What to describe |
 | --- | --- | --- |
-| 文生视频 | 中文或英文提示词 | 描述主体、镜头、环境音和对白 |
-| 首帧视频 | 一张已有的 PNG、JPG 或 WebP | 从这张画面开始，描述接下来的动作 |
-| 动作参考 | 2–30 秒的 MP4、MOV 或 WebM | 用 `ref_1` 表示参考视频，重新生成画面和声音 |
+| **Text to video** | A prompt | Camera movement, action, dialogue and ambient sound |
+| **First frame** | PNG, JPEG or WebP | What moves after the opening frame |
+| **Motion guide** | A 2–30 second MP4, MOV or WebM | Refer to the source movement as `ref_1`. The workflow generates a new soundtrack. |
 
-![中文视频面板，本地预览，未连接 GPU](preview.png)
+Switch between **中文** and **EN** in the header. Changing language keeps the current text, source file and video settings. The panel remembers your language in the browser. Each job accepts one upload of up to 96 MiB. First frames can be up to 32 megapixels, reference clips up to 4K.
 
-**验证状态**　已用锁定版本的真实工作流 JSON 完成结构检查，并用模拟 ComfyUI 服务验证上传、提交、轮询、取消和文件读取。没有在 AutoDL 上实测 GPU 推理、公共盘速度或成片质量。截图为界面预览。
+## Preview without a GPU
 
-> 非官方项目，未获得 Sand.ai、ComfyUI、Mamad 或 AutoDL 背书。此仓库仅提供部署与操作工具，未附带模型和上游推理代码。开始前请阅读 [MAGI 模型社区许可](https://github.com/SandAI-org/MAGI-2/blob/main/LICENSE) 和 [Mamad 节点许可](https://github.com/mamad8c/ComfyUI-MAGI2-Mamad/blob/033c5b4d2a3d5825029f5384ae1b9203c663b3fe/LICENSE)。商业使用、为他人提供托管推理、以 MAGI-2 部署获取平台奖励等需事先取得相应书面授权。本工具不会自动发布镜像或报名激励。
-
-## 1　选择环境
-
-- Linux x86_64，建议 Python 3.12，预装能正常调用 GPU 的 PyTorch ≥ 2.8、匹配的 torchvision 和 CUDA 12.8 以上构建。建议 NVIDIA 580 以上驱动。需要 Git、venv 及可用的软件源。
-- 首次测试建议 4090 / 4090D 24GB 或 5090 32GB，系统内存 64GB 以上，单卡、单任务。此版仅尝试 SM 8.6、8.9、12.0，不按显存数字推断 H100 等其他架构兼容性。
-- 模型持续读取磁盘。优先使用本地 NVMe。应用实例存在公共挂载时可以少下载大量文件，速度取决于实际存储吞吐。只有 50GB 数据盘且没有现成挂载，无法完整下载最小的权重组合。
-- 安装脚本将 ComfyUI v0.50.0 和 Mamad 2.9.2 固定到指定提交，另建 venv 并复用现有 PyTorch，不升级驱动。上游节点包括编译好的 CUDA 内核，请先核对来源。Python 的间接依赖由安装环境解析，实际版本写入运行目录的 `environment.txt`。
-
-## 2　准备代码和环境
-
-私有仓库可从 GitHub 的 **Code → Download ZIP** 下载，在实例的 JupyterLab 中上传到 `/root` 并解压。在解压后的项目根目录打开终端。也可以使用已获授权的 Git 凭据克隆私有仓库，不要在命令、镜像或仓库里保存令牌。
+Try the interface on a local machine with Python 3.11–3.13. Preview mode needs only `aiohttp`. It never starts inference or downloads weights.
 
 ~~~bash
-# 先做只读检查，不下载权重
+git clone https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL.git
+cd ComfyUI-MAGI2-AutoDL
+python3 -m venv .venv
+.venv/bin/python -m pip install 'aiohttp>=3.11.8,<4'
+.venv/bin/python studio.py --preview
+~~~
+
+Open [localhost on port 6006](http://127.0.0.1:6006/). Select a mode and click **Use example**. Generation stays disabled until you start the GPU service. Stop the preview with Ctrl+C before continuing.
+
+## GPU setup
+
+This unofficial project uses [ComfyUI v0.50.0](https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.50.0) and the [Mamad 2.9.2 nodes](https://github.com/mamad8c/ComfyUI-MAGI2-Mamad/tree/033c5b4d2a3d5825029f5384ae1b9203c663b3fe) for the **482B MAGI-2** model. Review [third-party terms](NOTICE.md) before downloading or running dependencies. The [MAGI community license](https://github.com/SandAI-org/MAGI-2/blob/main/LICENSE) requires separate written authorization for commercial use, including hosted generation for others.
+
+| Component | Recommended starting configuration |
+| --- | --- |
+| Host | Linux x86_64, Git, Python 3.12 with venv |
+| GPU | One RTX 4090 24 GB or RTX 5090 32 GB. The launcher accepts SM 8.6, 8.9 and 12.0 only. |
+| System | 64 GB RAM or more, fast local NVMe, NVIDIA driver 580 or newer |
+| Framework | PyTorch 2.8 or newer built for CUDA 12.8 or newer, with matching torchvision |
+
+Run these commands **on your GPU instance** from the repository root. Clone the repository there first if you tried the preview on a separate computer.
+
+~~~bash
+export MAGI_LANG=en
 bash check_env.sh --offline
 python3 deploy.py plan --pack split
-
-# 确认要在所选实例安装运行环境后执行
 bash install.sh
 ~~~
 
-默认安装目录为 `/root/magi-video-runtime`。权重、链接、工作流和成片位于 `/root/autodl-tmp/magi-video`。可以在运行以上命令前设置 `MAGI_ROOT` 和 `MAGI_DATA` 两个绝对路径，同一部署的所有命令都应保持相同设置。
+The installer checks out pinned revisions and builds a dedicated virtual environment using the host’s PyTorch. It leaves model downloads to a separate step. The upstream node package contains compiled CUDA kernels. The installer records installed Python versions in `$MAGI_ROOT/environment.txt`.
 
-## 3　选择一种权重方案
+| Variable | Default | Contents |
+| --- | --- | --- |
+| `MAGI_ROOT` | `/root/magi-video-runtime` | ComfyUI, nodes and runtime environment |
+| `MAGI_DATA` | `/root/autodl-tmp/magi-video` | Model files, links, inputs, outputs and user workflows |
+| `MAGI_PACK` | `auto` | Weight selection, overridable with `--pack` |
+| `MAGI_LANG` | `zh` | Deployment messages. Use `en` for English. The browser has its own switch. |
 
-| 参数 | 总大小（十进制） | 说明 |
+To change paths, set absolute paths **before installation** and reuse them in every shell. Outside AutoDL, choose writable directories on your own machine.
+
+## Model packs
+
+Choose one. Sizes include the text encoder and both decoders, in decimal GB. Leave extra room for downloads, caches and video output.
+
+| Pack | Total | Contents |
 | --- | ---: | --- |
-| `split` | 218.90 GB | Mamad 1bit、2bit 和 INT8 主干，配套三文件。优先检查 Art 公共挂载 |
-| `mix` | 133.37 GB | QTIP 1.5 Mix，下载体积最小，有细节损失 |
-| `qtip` | 157.53 GB | QTIP 2bit 单文件和配套模型 |
-| `full` | 338.27 GB | Mamad 1/2/4 bit 合并量化包，仍属于量化版本 |
+| `split` | 218.90 GB | Mamad 1-bit and 2-bit experts plus INT8 trunk. Includes candidate AutoDL.Art mount paths. |
+| `mix` | 133.37 GB | QTIP 1.5 Mix. Smallest download, with a detail tradeoff. |
+| `qtip` | 157.53 GB | QTIP 2-bit single-file model |
+| `full` | 338.27 GB | Combined Mamad 1/2/4-bit quantization |
 
-每一项都已计入 Qwen3.5-27B 文本编码器、Wan2.2 视频 VAE 和 EAR 音频 VAE。无需另外下载原版 965GB 主模型。磁盘空间还要预留缓存与输出。
-
-### A　已有 AutoDL.Art 公共挂载或本地文件
+**Already have the files?** Check the [model catalog](models.json). The launcher looks for explicit mappings, then local weights and finally candidate [AutoDL.Art public mounts](https://www.autodl.art/docs/app_model/). Public files may be missing on a standard AutoDL instance. First launch checks SHA-256 before linking files and can take time. Pass `--verify` to ignore the verification cache.
 
 ~~~bash
 python3 deploy.py plan --pack split
 bash start.sh --pack split
 ~~~
 
-`plan` 按路径和文件大小列出准备情况。首次启动会读取完整文件校验 SHA-256，可能需要较长时间。校验记录按文件路径、设备、大小和修改时间等缓存。需要重新校验时加 `--verify`。没有指定 `--pack` 时，自动选择完整的 split、mix、qtip 或 full，缺文件直接退出。
-
-[models.json](models.json) 记录了从 [AutoDL.Art 公共模型库](https://www.autodl.art/app/common/model) 查到的候选路径和锁定版本的哈希。不同地区和普通容器不保证具备相同挂载。若文件不可读或校验失败，换成可访问且匹配的副本。可直接将文件放到 `$MAGI_DATA/weights/`，或在数据目录新建 `paths.json`，例如：
+Put local weights in the data directory under `weights/`. For files stored elsewhere, create `paths.json` in the data directory. Use catalog names as keys and absolute file paths as values.
 
 ~~~json
 {
@@ -65,11 +100,7 @@ bash start.sh --pack split
 }
 ~~~
 
-映射键使用清单的 `name`，值为源文件绝对路径。显式映射优先，其次检查本地权重和公共路径。只有文件校验成功后才在 `active/<pack>/models` 下建链接。
-
-### B　没有公共挂载，手动下载到数据盘
-
-先确认数据盘空间、网络、许可及实例计费。以下下载示例需要约 133GB，建议预留至少 160GB 可用空间。已挂载的匹配文件会被复用。
+**Need to download?** For `mix`, budget about 160 GB free on the data disk. An empty 50 GB data disk cannot hold any complete pack. The next command with `--download` explicitly fetches missing weights. Check the plan and any instance charges first.
 
 ~~~bash
 python3 deploy.py plan --pack mix
@@ -78,37 +109,38 @@ PY="${MAGI_ROOT:-/root/magi-video-runtime}/venv/bin/python"
 bash start.sh --pack mix
 ~~~
 
-只有 `prepare --download` 显式下载模型。普通启动不会为缺失的权重发起下载。下载时可按需设置 Hugging Face 的官方客户端环境变量。不要把密钥写进项目。
+Starting without `--pack` selects a complete pack in the order `split`, `mix`, `qtip`, `full`. Missing or inconsistent files stop startup. Never put access tokens in the project or a shared image.
 
-## 4　打开中文工作台
+## First clip
 
-默认 `bash start.sh` 只监听实例回环地址。通过 [AutoDL SSH 隧道](https://www.autodl.com/docs/ssh_proxy/) 将实例的 6006 端口转发到本地，浏览器打开 http://127.0.0.1:6006/ 。原生节点画布可单独转发 8188 端口，在工作流列表的 MAGI-2 文件夹内选择中文模板。请勿将 8188 暴露到公网。
+1. Forward port **6006** using an [SSH tunnel](https://www.autodl.com/docs/ssh_proxy/) and open [the panel](http://127.0.0.1:6006/). The default listener is local.
+2. Choose **Text to video → Use example**. Start with the suggested resolution, 5 seconds and 12.5 fps. The sampler uses 16 steps. Duration rounds to the available frame count.
+3. Click **Generate video with sound**. Play the result or download the MP4. The panel lists the 20 most recent clips in `$MAGI_DATA/output/video/`.
 
-如果有受保护的 AutoDL.Art WebUI-6006 入口、HTTPS 和 IP 白名单，可改用以下命令启动单用户面板。
+**Original ComfyUI canvas** · Forward port **8188** separately. Open the workflow browser and choose `MAGI-2/English` or the Chinese templates in `MAGI-2`. The installer preserves edited copies on subsequent launches. The panel uses the pinned API templates independently.
+
+**AutoDL.Art WebUI** · Only use `bash start.sh --pack split --web` behind HTTPS with access restricted to trusted IPs. This single-user mode exposes port 6006 on all interfaces with HTTP Basic authentication. Username `magi`, generated password in `$MAGI_DATA/panel.password` with mode 600. Keep port 8188 private. Stop the service with Ctrl+C, then shut down the rented instance separately.
+
+## Troubleshooting
+
+| Symptom | First check |
+| --- | --- |
+| GPU rejected | Run `bash check_env.sh --pack split`. Check compute capability, CUDA build, driver and available RAM. |
+| Insufficient VRAM | Try 640 × 368, 3 seconds, 12.5 fps and one job. Motion guide starts at this resolution. |
+| Slow sampling | Check disk throughput and available RAM. A remote mount can slow down repeated weight reads. |
+| Missing files | Compare `plan` with `models.json` and check permissions. A path in the public catalog does not guarantee a mount. |
+| Version conflict | Use a fresh `MAGI_ROOT`. Preserve your existing data directory. |
+
+## Testing and feedback
+
+Run `bash check_env.sh --offline` for local checks. With the pinned nodes installed, run the full suite without model weights.
 
 ~~~bash
-bash start.sh --pack split --web
-~~~
-
-此模式将 6006 绑定到所有网卡并启用 HTTP Basic 认证。用户名为 `magi`，首次随机密码仅存放在数据目录的 `panel.password`，权限为 600。通过自己的文件管理器查看，不要分享。请勿在明文公网连接上使用。按 Ctrl+C 结束服务，随后在平台控制台关机或释放以停止相应计费。
-
-**第一条视频**　选文生视频，点「填入示例」，使用推荐分辨率、5 秒、12.5 fps、16 步。生成结束后可播放或下载。在当前数据目录的 `output/video/` 中保留成片。最近列表只显示面板生成的 20 个文件。上传限制为单个素材 96 MiB，首帧最多 3200 万像素。动作参考只参考画面动作。生成内容的真实帧数和时长会按模型规则取整。
-
-## 5　诊断与工作流
-
-~~~bash
-# 检查 GPU、依赖、工作流及权重路径，不生成视频
-bash check_env.sh --pack split
-# 安装后执行完整模拟测试，无需下载模型
 "${MAGI_ROOT:-/root/magi-video-runtime}/venv/bin/python" -B -m unittest -v test_video
 ~~~
 
-- [deploy.py](deploy.py) 检查 GPU、容器可用内存、磁盘及权重完整性。推荐分辨率按启动时余量选取，动作参考默认 640×368，显存紧张时优先降低时长和分辨率。
-- [pipeline.py](pipeline.py) 从固定版本读取 API 和原生模板，检查音轨、视频、帧率与 MP4 输出连接。中文模板首次写入 `user/default/workflows/MAGI-2/`，以后保留用户修改。面板始终使用锁定的 API 模板。
-- [studio.py](studio.py) 管理本地 ComfyUI 子进程、受限任务接口和成片列表。仅转发固定视频任务。取消请求按任务 ID 操作。面板轮询到任务终态后清理临时素材，进程中断时请检查数据盘残留文件。
-- 需要仅预览界面时，在安装了 `aiohttp` 的 Python 环境运行 `python studio.py --preview`。预览模式没有生成能力。
-- 出现显存不足时先尝试 640×368、3 秒、12.5 fps。如果遇到版本冲突，请指定新的运行目录重新安装。不要手动覆盖生产环境依赖或删除个人工作流。
+[Send a bug report or GPU result](CONTRIBUTING.md) in English or Chinese. Please include the GPU, available RAM, driver, pack, clip settings and whether the MP4 contains sound. Remove secrets and personal material before posting.
 
-## 6　发布前
+If the project helps, **Star** the repository on GitHub to find it again.
 
-环境自检和服务启动都不能代替出片验收。建议在目标实例逐项验证冷启动、文生视频、首帧视频、动作参考、MP4 音轨、重复运行和取消，再记录驱动、峰值显存、耗时和分辨率。封装前清除个人素材、密钥、Git 凭据、日志和缓存，确认许可及平台发布资格。[第三方说明](NOTICE.md)
+[简体中文](README.zh-CN.md) · [Credits and terms](NOTICE.md) · [Issues](https://github.com/wangtao4059371/ComfyUI-MAGI2-AutoDL/issues)

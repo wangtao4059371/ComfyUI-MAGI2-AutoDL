@@ -14,7 +14,9 @@ import uuid
 from aiohttp import BasicAuth, ClientError, ClientSession, ClientTimeout, web
 
 from deploy import BASE, COMFY, NODE, DATA
-from pipeline import EXAMPLES, MODES, MEDIA, parse, graph_for, install_graphs, recommend, validate
+from pipeline import (EXAMPLES, MODES, EXAMPLES_EN, MODES_EN, MEDIA, parse,
+                      graph_for, install_graphs, recommend, validate)
+from messages import localize, request_lang
 
 LIMIT = 96 * 1024 * 1024
 UI = BASE / "index.html"
@@ -70,7 +72,7 @@ async def receive(request, data, job):
     params = json.loads(raw)
     if not isinstance(params, dict) or not all(isinstance(v, str) for v in params.values()):
         raise ValueError("参数格式错误")
-    options = parse(params)
+    options = parse(params, request_lang(request))
     mode = options["mode"]
     part = await reader.next()
     if part is None:
@@ -116,15 +118,15 @@ class Studio:
                     auth.password.encode(), self.password.encode()):
                 raise web.HTTPUnauthorized(headers={"WWW-Authenticate": 'Basic realm="MAGI video"'})
         elif request.host.split(":")[0] not in ("localhost", "127.0.0.1"):
-            raise web.HTTPForbidden(text="仅接受本机访问")
+            raise web.HTTPForbidden(text=localize("仅接受本机访问", request_lang(request)))
         if request.method == "POST" and request.headers.get("X-Magi-Panel") != "video":
             raise web.HTTPForbidden()
         try:
             response = await handler(request)
         except (ValueError, UnicodeError) as e:
-            return web.json_response({"error": str(e)[:360]}, status=400)
+            return web.json_response({"error": localize(str(e), request_lang(request))[:360]}, status=400)
         except (ClientError, OSError, asyncio.TimeoutError):
-            return web.json_response({"error": "无法连接 ComfyUI 或读写数据盘，请检查后端日志。"}, status=503)
+            return web.json_response({"error": localize("无法连接 ComfyUI 或读写数据盘，请检查后端日志。", request_lang(request))}, status=503)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -246,8 +248,17 @@ class Studio:
         live = self.is_busy()
         clips = [] if not self.endpoint else [p.name for p in output_files(self.data)
                  if not live or not p.name.startswith("MAGI2_" + self.active["id"] + "_")][:20]
-        return web.json_response(dict(ready=self.ready, problem=self.problem, gpu=self.gpu, pack=self.pack,
-                                      examples=EXAMPLES, modes=MODES, task=self.active, clips=clips,
+        lang = request_lang(request)
+        task = self.active.copy() if self.active else None
+        if task and task.get("error"):
+            task["error"] = localize(task["error"], lang)
+        gpu = dict(self.gpu)
+        if not self.endpoint:
+            gpu["name"] = localize(gpu["name"], lang)
+        return web.json_response(dict(ready=self.ready, problem=localize(self.problem, lang), gpu=gpu,
+                                      pack=localize(self.pack, lang), lang=lang,
+                                      examples=EXAMPLES_EN if lang == "en" else EXAMPLES,
+                                      modes=MODES_EN if lang == "en" else MODES, task=task, clips=clips,
                                       suggested={m: recommend(self.gpu, m) for m in MODES}))
 
     def is_busy(self):
@@ -255,11 +266,11 @@ class Studio:
 
     async def generate(self, request):
         if not self.ready:
-            return web.json_response({"error": "推理服务尚未就绪"}, status=503)
+            return web.json_response({"error": localize("推理服务尚未就绪", request_lang(request))}, status=503)
         async with self.lock:
             await self.poll()
             if self.is_busy():
-                return web.json_response({"error": "已有视频任务，请等它完成。"}, status=409)
+                return web.json_response({"error": localize("已有视频任务，请等它完成。", request_lang(request))}, status=409)
             key = uuid.uuid4()
             try:
                 opt, media = await receive(request, self.data, key.hex)
@@ -301,7 +312,8 @@ def run(root, pack, gpu, public):
     validate(NODE)
     for name in ("user", "input", "output", "scratch"):
         (DATA / name).mkdir(parents=True, exist_ok=True)
-    install_graphs(NODE, DATA / "user", gpu)
+    for lang in ("zh", "en"):
+        install_graphs(NODE, DATA / "user", gpu, lang)
     password = None
     if public:
         path = DATA / "panel.password"
@@ -310,11 +322,11 @@ def run(root, pack, gpu, public):
                 os.fchmod(f.fileno(), 0o600)
                 f.write(secrets.token_urlsafe(24) + "\n")
         if path.is_symlink() or path.stat().st_mode & 0o077:
-            raise ValueError("请确认面板密码文件是独立文件，权限为 600")
+            raise ValueError("请确认面板密码文件是独立文件，权限为 600 / Use a regular password file with mode 600.")
         password = path.read_text().strip()
         if len(password) < 16 or not password.isascii():
-            raise ValueError("面板密码需至少 16 位 ASCII 字符")
-        print(f"请限制访问 IP 并通过 HTTPS 打开面板。用户名 magi，密码存放在 {path}。")
+            raise ValueError("面板密码需至少 16 位 ASCII 字符 / Use at least 16 ASCII characters.")
+        print(f"请限制访问 IP 并通过 HTTPS 打开面板。用户名 magi，密码文件 / Use an IP allowlist and HTTPS. Login as magi. Password file: {path}")
     cmd = [sys.executable, "main.py", "--listen", "127.0.0.1", "--port", "8188", "--disable-auto-launch",
            "--offline", "--disable-metadata", "--models-directory", str(root),
            "--user-directory", str(DATA/"user"), "--input-directory", str(DATA/"input"),
@@ -325,6 +337,6 @@ def run(root, pack, gpu, public):
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["--preview"]:
-        raise SystemExit("本地只读预览用 python studio.py --preview，实际部署请用 bash start.sh")
+        raise SystemExit("本地只读预览用 python studio.py --preview，实际部署请用 bash start.sh / Use --preview for a UI preview or bash start.sh for generation.")
     web.run_app(Studio(DATA, NODE, {"name":"未连接 GPU", "vram":0, "free":0, "ram":0},
                        "预览", endpoint=None).app(), host="127.0.0.1", port=6006, access_log=None)

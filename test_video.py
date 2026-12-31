@@ -1,6 +1,7 @@
 """No model download, no GPU allocation. Run extended checks with a local MAGI_NODE path."""
 import asyncio
 import hashlib
+from contextlib import redirect_stdout
 import io
 import json
 import os
@@ -62,7 +63,7 @@ class Offline(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"SHA-256"):
                 deploy.prepare(pack, paths, root, force=True)
             dest.write_bytes(b"truncated")
-            with self.assertRaisesRegex(ValueError,"大小"):
+            with self.assertRaisesRegex(ValueError,"大小|file size"):
                 deploy.plan("split", root)
 
     def test_no_overwrite(self):
@@ -84,6 +85,21 @@ class Offline(unittest.TestCase):
                 deploy.locate(entry,base,{"example":"../forbidden"})
             self.assertEqual(deploy.locate(entry,base,{"example":str(public)}),public)
 
+    def test_localized_plan(self):
+        for language, line in (("zh", "缺少"), ("en", "Missing")):
+            with patch.dict(os.environ, MAGI_LANG=language), redirect_stdout(io.StringIO()) as out:
+                path_map={k: None for k in deploy.keys("mix")}
+                self.assertGreater(deploy.report("mix",path_map), 133_000_000_000)
+            self.assertIn(line,out.getvalue())
+
+    def test_modes_match(self):
+        self.assertEqual(set(wf.MODES),set(wf.MODES_EN))
+        self.assertEqual(set(wf.TITLES),set(wf.TITLES_EN))
+        for mode in wf.MODES:
+            self.assertNotEqual(wf.EXAMPLES[mode], wf.EXAMPLES_EN[mode])
+        en=wf.parse(dict(mode="references",prompt="A little boat."), lang="en")
+        self.assertTrue(en["prompt"].startswith("Follow the motion of ref_1."))
+
     def test_presets(self):
         self.assertEqual(wf.recommend(GPU), "512p")
         self.assertEqual(wf.recommend(GPU,"references"), "368p")
@@ -100,7 +116,21 @@ class Offline(unittest.TestCase):
         self.assertIn("ref_1",p["prompt"])
         self.assertEqual((p["width"],p["height"]), (720,1280))
 
-    @unittest.skipUnless(WITH_NODE,"未安装固定版本的 Mamad 节点")
+    @unittest.skipUnless(WITH_NODE, "Needs the pinned Mamad package")
+    def test_bilingual_graphs(self):
+        with tempfile.TemporaryDirectory() as td:
+            wf.install_graphs(NODE,td,GPU)
+            wf.install_graphs(NODE,td,GPU,"en")
+            root=Path(td)/"default"/"workflows"/"MAGI-2"
+            self.assertEqual(len(list(root.rglob("*.json"))),6)
+            for mode,label in wf.MODES_EN.items():
+                data=json.loads((root/"English"/(label+".json")).read_text(encoding="utf8"))
+                cn=json.loads((root/(wf.MODES[mode]+".json")).read_text(encoding="utf8"))
+                self.assertEqual(data["links"],cn["links"])
+                encoder=next(n for n in data["nodes"] if n["type"]=="MAGI2HomeTextEncode")
+                self.assertEqual(encoder["widgets_values"][1],wf.EXAMPLES_EN[mode])
+
+    @unittest.skipUnless(WITH_NODE,"Needs the pinned Mamad package")
     def test_pinned_video_templates(self):
         wf.validate(NODE)
         with tempfile.TemporaryDirectory() as td:
@@ -201,6 +231,20 @@ class VideoAPI(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["clips"],[name])
         self.assertEqual(await (await self.c.get("/clips/"+name)).read(),b"fixture")
         self.assertEqual((await self.c.get("/clips/unrelated.mp4")).status,404)
+
+    async def test_request_language_isolation(self):
+        self.s.active={"state":"error","error":"未找到输出 MP4，请检查数据盘。"}
+        headers={"X-Magi-Lang":"en"}
+        en=await (await self.c.get("/status", headers=headers)).json()
+        cn=await (await self.c.get("/status")).json()
+        self.assertEqual(en["examples"],wf.EXAMPLES_EN)
+        self.assertIn("No output MP4",en["task"]["error"])
+        self.assertEqual(cn["examples"],wf.EXAMPLES)
+        self.assertIn("未找到",cn["task"]["error"])
+        self.s.ready=False
+        r=await self.c.post("/generate", headers={**HEADER,**headers})
+        self.assertEqual(r.status,503)
+        self.assertIn("not ready",(await r.json())["error"])
 
     async def test_preview_never_submits(self):
         self.s.ready = False
