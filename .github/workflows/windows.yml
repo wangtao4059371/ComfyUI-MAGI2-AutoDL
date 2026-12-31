@@ -1,0 +1,61 @@
+name: Windows launcher
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.py'
+      - '*.bat'
+      - 'requirements-win.txt'
+      - 'index.html'
+      - 'models.json'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  windows:
+    name: Windows x64 (no GPU or weights)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      MAGI_NO_BROWSER: "1"
+      MAGI_NO_PAUSE: "1"
+      MAGI_LANG: en
+      PYTHONUTF8: "1"
+    steps:
+      - name: Check out the public commit without credentials
+        shell: pwsh
+        run: |
+          git init -q
+          git config core.autocrlf false
+          git fetch --no-tags --depth=1 "https://github.com/$env:GITHUB_REPOSITORY.git" $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw "Unable to fetch commit" }
+          git checkout --detach FETCH_HEAD
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw "Unexpected revision" }
+
+      - name: Bootstrap Python, resolve the GPU lock and test the pinned video templates
+        shell: cmd
+        run: call Start-Windows.bat --smoke
+
+      - name: Start the preview and check both languages
+        shell: pwsh
+        run: |
+          $p = Start-Process cmd.exe -ArgumentList '/d','/c','Preview-Windows.bat' -PassThru -NoNewWindow
+          try {
+            $url = 'http://127.0.0.1:6006'
+            for ($i = 0; $i -lt 60; $i++) {
+              if ($p.HasExited) { throw "Preview process exited early" }
+              try {
+                $r = Invoke-RestMethod "$url/status" -TimeoutSec 3
+                if ($r.lang -eq 'zh') { break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if ($r.lang -ne 'zh' -or $r.ready) { throw "Unexpected Chinese preview" }
+            $en = Invoke-RestMethod "$url/status" -Headers @{'X-Magi-Lang'='en'}
+            if ($en.lang -ne 'en' -or $en.ready -or !$en.examples.t2v) { throw "Unexpected English preview" }
+            if ((Invoke-WebRequest $url).Content -notmatch 'MAGI-2') { throw "Panel missing" }
+            Write-Host 'Preview OK: English, Chinese, inference disabled.'
+          } finally {
+            if (!$p.HasExited) { taskkill /pid $p.Id /t /f | Out-Null }
+          }
