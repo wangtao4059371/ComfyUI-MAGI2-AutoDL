@@ -13,6 +13,12 @@ This independent project contains deployment scripts, a bilingual panel, workflo
 | [Mamad8](https://huggingface.co/Mamad8/MAGI-2-experts-1-2-4-bit) · [Alissonerdx](https://huggingface.co/Alissonerdx/MAGI-2-ComfyUI) | Quantized weights and text encoder · 量化权重与文本编码器 |
 | [Wan 2.2](https://huggingface.co/Comfy-Org/Wan-2.2) · [EAR VAE](https://huggingface.co/earlab/EAR_VAE) | Video and audio decoders · 视频与音频解码器 |
 
+### Windows
+
+[uv 0.14.0](https://pypi.org/project/uv/0.14.0/) bootstraps [managed CPython](https://docs.astral.sh/uv/concepts/python-versions/). [requirements-win.txt](requirements-win.txt) pins package versions and Windows wheel SHA-256 values, including the [PyTorch CUDA 12.8 builds](https://pytorch.org/get-started/previous-versions/). The launcher checks source archives and packages before use. The runtime binaries and weights are downloaded separately under their respective terms.
+
+Windows 启动器通过 uv 准备专用的 CPython 环境。依赖清单固定版本与 Windows 安装包 SHA-256 校验值。启动器会在使用前校验源码包和依赖。仓库中没有打包运行环境或模型权重，另行下载的文件遵循各自许可。
+
 ## English
 
 The launcher builds local copies of Mamad templates with translated labels, example prompts, suggested dimensions and output names. The public mount paths in [models.json](models.json) are candidates observed on 2026-12-31 and can change.

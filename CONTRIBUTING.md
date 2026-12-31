@@ -18,7 +18,21 @@ We welcome reports in English or Chinese. Search existing issues first. Include 
 
 **隐私** · 提交前请删除私人素材、用户名、凭据、私有链接、敏感提示词和私人路径。请勿上传模型、密码文件或完整服务日志。不要在公开区披露未修复的安全问题细节。
 
-### Local checks · 本地检查
+### Windows x64
+
+Run the following from PowerShell in the extracted folder. It bootstraps Python and light dependencies, verifies both upstream archives and resolves the Windows CUDA lock without installing the CUDA packages or downloading model weights.
+
+在解压目录中打开 PowerShell。以下命令会准备 Python 和轻量依赖，校验两个上游源码包并解析 Windows CUDA 依赖清单，不安装 CUDA 包或下载模型权重。
+
+~~~powershell
+.\Start-Windows.bat --smoke
+~~~
+
+[Windows CI](.github/workflows/windows.yml) runs these checks and tests the bilingual preview. Manual workflow runs also install the full Windows dependencies and validate the actual ComfyUI nodes using CPU mode. Please distinguish these checks from a completed GPU render.
+
+[Windows 自动测试](.github/workflows/windows.yml)还会启动双语面板。手动触发的测试会额外安装完整依赖，以 CPU 模式检查原版 ComfyUI 是否能加载视频节点。请在反馈中区分启动检查和实际 GPU 出片。
+
+### Linux
 
 ~~~bash
 bash check_env.sh --offline
@@ -29,7 +43,7 @@ Tests requiring the pinned templates or additional dependencies are skipped when
 未安装固定模板或额外依赖时，部分测试会跳过。完成安装后可使用运行环境的 Python 检查全部测试。若已有独立的节点仓库，可将 `MAGI_NODE` 设为对应根目录。
 
 ~~~bash
-"${MAGI_ROOT:-/root/magi-video-runtime}/venv/bin/python" -B -m unittest -v test_video
+"${MAGI_ROOT:-/root/magi-video-runtime}/venv/bin/python" -B -m unittest -v test_video test_windows
 ~~~
 
 A simulated pass verifies the integration code. For GPU performance reports, state whether the run was cold or warm and separate first-time download and checksum time from sampling time.
